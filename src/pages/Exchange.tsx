@@ -1,180 +1,162 @@
-import { 
-  Box, 
-  Typography, 
-  Card, 
-  CardContent, 
-  Stack, 
-  TextField, 
-  Button, 
-  IconButton, 
-  alpha,
-  Avatar,
-  Divider,
-  InputAdornment
-} from '@mui/material';
-import { 
-  SwapVert as SwapIcon, 
-  Settings as SettingsIcon,
-  InfoOutlined as InfoIcon,
-  ArrowDownward as ArrowDownIcon
-} from '@mui/icons-material';
-import MarketOverview from '../components/MarketOverview';
+import React, { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import toast from 'react-hot-toast';
+import { FiArrowRight, FiArrowUpRight, FiRepeat, FiSearch } from 'react-icons/fi';
 import { useCrypto } from '../contexts/CryptoContext';
-import { formatCurrency } from '../utils/formatters';
+import { usePortfolio } from '../contexts/PortfolioContext';
+import { CoinOption, CoinSelect, Ghosts, Modal, PageHead, Skel, num, pct, reveal, usd, useLocalState } from '../components/ui/kit';
+import { SmartRouteIcon } from './Landing/FeatureIcons';
+import { STARTING_CASH } from './Trade';
+
+const USD: CoinOption = { id: 'usd', symbol: 'usd', name: 'US Dollar' };
+const SLIPPAGE = [0.1, 0.5, 1] as const;
 
 const Exchange: React.FC = () => {
-  const { coins, currency } = useCrypto();
-  const fromCoin = coins[0] || { name: 'Bitcoin', symbol: 'BTC', current_price: 45000, image: '' };
-  const toCoin = coins[1] || { name: 'Ethereum', symbol: 'ETH', current_price: 3000, image: '' };
+  const [params] = useSearchParams();
+  const { coins } = useCrypto();
+  const { portfolio, addTransaction } = usePortfolio();
+  const [cash, setCash] = useLocalState('atlas-cash', STARTING_CASH);
+  const [from, setFrom] = useState(params.get('from') || 'usd');
+  const [to, setTo] = useState(params.get('from') && params.get('from') !== 'ethereum' ? 'ethereum' : 'bitcoin');
+  const [amount, setAmount] = useState('');
+  const [slip, setSlip] = useState<number>(0.5);
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [q, setQ] = useState('');
+
+  const priceOf = (id: string) => (id === 'usd' ? 1 : coins.find((c) => c.id === id)?.current_price ?? 0);
+  const balanceOf = (id: string) => (id === 'usd' ? cash : portfolio.find((p) => p.id === id)?.amount ?? 0);
+
+  const options: CoinOption[] = useMemo(() => [
+    { ...USD, hint: usd(cash) },
+    ...coins.slice(0, 40).map((c) => {
+      const bal = portfolio.find((p) => p.id === c.id)?.amount;
+      return { id: c.id, symbol: c.symbol, name: c.name, image: c.image, price: c.current_price, hint: bal ? `${num(bal, 4)} ${c.symbol.toUpperCase()}` : undefined };
+    }),
+  ], [coins, portfolio, cash]);
+
+  const amt = parseFloat(amount) || 0;
+  const pFrom = priceOf(from);
+  const pTo = priceOf(to);
+  const rate = pTo ? pFrom / pTo : 0;
+  const fee = amt * pFrom * 0.0025;
+  const out = pTo ? (amt * pFrom - fee) / pTo : 0;
+  const minOut = out * (1 - slip / 100);
+  const impact = Math.min(2.5, (amt * pFrom) / 2_000_000);
+  const sym = (id: string) => (options.find((o) => o.id === id)?.symbol ?? '').toUpperCase();
+  const insufficient = amt > balanceOf(from);
+
+  const flip = () => { setFrom(to); setTo(from); setAmount(out ? String(+out.toFixed(6)) : ''); };
+
+  const review = () => {
+    if (from === to) return toast.error('Choose two different assets');
+    if (amt <= 0) return toast.error('Enter an amount to swap');
+    if (insufficient) return toast.error(`Insufficient ${sym(from)} balance`);
+    setConfirm(true);
+  };
+
+  const execute = async () => {
+    setBusy(true);
+    await new Promise((r) => setTimeout(r, 900));
+    if (from === 'usd') setCash((c) => c - amt);
+    else addTransaction({ type: 'sell', coinId: from, amount: amt, price: pFrom, total: amt * pFrom, status: 'completed' });
+    if (to === 'usd') setCash((c) => c + out);
+    else addTransaction({ type: 'buy', coinId: to, amount: out, price: pTo, total: out * pTo, status: 'completed' });
+    setBusy(false);
+    setConfirm(false);
+    setAmount('');
+    toast.success(`Swapped ${num(amt)} ${sym(from)} for ${num(out)} ${sym(to)}`);
+  };
+
+  const markets = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    return coins.filter((c) => !s || c.name.toLowerCase().includes(s) || c.symbol.toLowerCase().includes(s)).slice(0, 12);
+  }, [coins, q]);
 
   return (
-    <Box sx={{ mt: 1 }}>
-      <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 4 }}>
-        <Box>
-            <Typography variant="h4" sx={{ fontWeight: 800, letterSpacing: '-0.02em', mb: 0.5 }}>Exchange</Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500 }}>
-                Swap your assets instantly with low fees
-            </Typography>
-        </Box>
-      </Stack>
+    <div className="ax-page">
+      <PageHead eyebrow="Exchange" title="Swap anything, instantly." />
 
-      <Stack spacing={4} alignItems="center">
-        <Card sx={{ 
-            width: '100%', 
-            maxWidth: 500, 
-            borderRadius: 5, 
-            border: '1px solid rgba(0,0,0,0.04)', 
-            boxShadow: '0 20px 60px rgba(0,0,0,0.05)',
-            bgcolor: 'white',
-            position: 'relative',
-            overflow: 'visible'
-        }}>
-          <CardContent sx={{ p: 4 }}>
-            <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 3 }}>
-                <Typography variant="h6" sx={{ fontWeight: 800 }}>Swap Tokens</Typography>
-                <IconButton size="small"><SettingsIcon sx={{ fontSize: 20 }} /></IconButton>
-            </Stack>
+      <div className="ax-split">
+        <motion.section className="ax-card" {...reveal(1)} style={{ padding: 28 }}>
+          <Ghosts boxes={[{ right: 22, top: 22, width: 70, height: 70 }, { right: 100, top: 60, width: 36, height: 36 }]} />
+          <div className="ax-card__head" style={{ position: 'relative', zIndex: 1 }}>
+            <div><h2 className="ax-card__title">Swap</h2><p className="ax-card__sub">Best price routed across 14 venues</p></div>
+          </div>
 
-            <Stack spacing={1} sx={{ position: 'relative' }}>
-                {/* From Section */}
-                <Box sx={{ p: 3, borderRadius: 4, bgcolor: alpha('#000', 0.01), border: '1px solid rgba(0,0,0,0.02)' }}>
-                    <Stack direction="row" justifyContent="space-between" sx={{ mb: 2 }}>
-                        <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary' }}>From</Typography>
-                        <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary' }}>Balance: 0.45 BTC</Typography>
-                    </Stack>
-                    <Stack direction="row" spacing={2} alignItems="center">
-                        <TextField 
-                            variant="standard"
-                            placeholder="0.00"
-                            fullWidth
-                            InputProps={{ disableUnderline: true, sx: { fontSize: '1.5rem', fontWeight: 800 } }}
-                        />
-                        <Button 
-                            startIcon={<Avatar src={fromCoin.image} sx={{ width: 24, height: 24 }} />}
-                            sx={{ 
-                                bgcolor: 'white', 
-                                border: '1px solid rgba(0,0,0,0.05)', 
-                                borderRadius: 2.5, 
-                                px: 2, 
-                                py: 1, 
-                                color: 'text.primary',
-                                fontWeight: 800,
-                                textTransform: 'none',
-                                boxShadow: '0 2px 8px rgba(0,0,0,0.03)',
-                                '&:hover': { bgcolor: 'white', borderColor: 'primary.main' }
-                            }}
-                        >
-                            {fromCoin.symbol.toUpperCase()}
-                        </Button>
-                    </Stack>
-                </Box>
+          <div className="ax-swap">
+            <div className="ax-swap__box">
+              <div className="ax-swap__top"><span>You pay</span><span>Balance {num(balanceOf(from), 6)} {sym(from)}</span></div>
+              <div className="ax-swap__main">
+                <input inputMode="decimal" placeholder="0" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ''))} aria-label="Amount to pay" />
+                <CoinSelect label="Pay with" options={options} value={from} onChange={setFrom} compactTrigger />
+              </div>
+              <div className="ax-swap__top">
+                <span>{usd(amt * pFrom)}</span>
+                <span className="ax-seg" style={{ gap: 6 }}>
+                  {[0.5, 1].map((f) => <button key={f} style={{ height: 30, fontSize: 12 }} onClick={() => setAmount(String(+(balanceOf(from) * f).toFixed(6)))}>{f === 1 ? 'Max' : 'Half'}</button>)}
+                </span>
+              </div>
+            </div>
+            <button className="ax-swap__flip" onClick={flip} aria-label="Flip assets"><FiRepeat /></button>
+            <div className="ax-swap__box">
+              <div className="ax-swap__top"><span>You receive</span><span>Balance {num(balanceOf(to), 6)} {sym(to)}</span></div>
+              <div className="ax-swap__main">
+                <input readOnly value={out ? num(out, 6) : '0'} aria-label="Amount received" />
+                <CoinSelect label="Receive" options={options} value={to} onChange={setTo} compactTrigger />
+              </div>
+              <div className="ax-swap__top"><span>{usd(out * pTo)}</span><span /></div>
+            </div>
+          </div>
 
-                {/* Swap Button (Floating) */}
-                <Box sx={{ position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -50%)', zIndex: 2 }}>
-                    <IconButton 
-                        sx={{ 
-                            bgcolor: 'white', 
-                            boxShadow: '0 4px 15px rgba(0,0,0,0.1)', 
-                            border: '4px solid #fff',
-                            p: 1,
-                            '&:hover': { bgcolor: 'primary.main', color: '#000' }
-                        }}
-                    >
-                        <SwapIcon fontSize="small" />
-                    </IconButton>
-                </Box>
+          <div style={{ display: 'grid', gap: 16, marginTop: 20 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+              <span className="ax-label">Slippage tolerance</span>
+              <div className="ax-seg">{SLIPPAGE.map((s) => <button key={s} className={slip === s ? 'is-active' : ''} onClick={() => setSlip(s)}>{s}%</button>)}</div>
+            </div>
+            <div className="ax-kv">
+              <div><span>Rate</span><span>{rate ? `1 ${sym(from)} = ${num(rate, 6)} ${sym(to)}` : '—'}</span></div>
+              <div><span>Network & routing fee (0.25%)</span><span>{usd(fee)}</span></div>
+              <div><span>Price impact</span><span className={impact > 1 ? 'ax-down' : ''}>{impact.toFixed(2)}%</span></div>
+              <div><span>Minimum received</span><span>{num(minOut, 6)} {sym(to)}</span></div>
+            </div>
+            <div className="ax-route"><SmartRouteIcon /><span>Route: {sym(from)} → Atlas Smart Router → {sym(to)}</span></div>
+            <button className="ax-btn ax-btn--dark ax-btn--block" style={{ height: 56, fontSize: 16 }} onClick={review} disabled={!coins.length}>
+              {insufficient ? `Insufficient ${sym(from)}` : <>Review swap <FiArrowRight className="ax-arrow" /></>}
+            </button>
+          </div>
+        </motion.section>
 
-                {/* To Section */}
-                <Box sx={{ p: 3, borderRadius: 4, bgcolor: alpha('#000', 0.01), border: '1px solid rgba(0,0,0,0.02)' }}>
-                    <Stack direction="row" justifyContent="space-between" sx={{ mb: 2 }}>
-                        <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary' }}>To</Typography>
-                        <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary' }}>Balance: 0.00 ETH</Typography>
-                    </Stack>
-                    <Stack direction="row" spacing={2} alignItems="center">
-                        <TextField 
-                            variant="standard"
-                            placeholder="0.00"
-                            fullWidth
-                            InputProps={{ disableUnderline: true, sx: { fontSize: '1.5rem', fontWeight: 800 } }}
-                        />
-                        <Button 
-                            startIcon={<Avatar src={toCoin.image} sx={{ width: 24, height: 24 }} />}
-                            sx={{ 
-                                bgcolor: 'white', 
-                                border: '1px solid rgba(0,0,0,0.05)', 
-                                borderRadius: 2.5, 
-                                px: 2, 
-                                py: 1, 
-                                color: 'text.primary',
-                                fontWeight: 800,
-                                textTransform: 'none',
-                                boxShadow: '0 2px 8px rgba(0,0,0,0.03)',
-                                '&:hover': { bgcolor: 'white', borderColor: 'primary.main' }
-                            }}
-                        >
-                            {toCoin.symbol.toUpperCase()}
-                        </Button>
-                    </Stack>
-                </Box>
-            </Stack>
+        <motion.section className="ax-card" {...reveal(2)}>
+          <div className="ax-card__head"><h2 className="ax-card__title">Markets</h2></div>
+          <div style={{ position: 'relative', marginBottom: 12 }}>
+            <FiSearch style={{ position: 'absolute', left: 16, top: '50%', transform: 'translateY(-50%)', color: 'var(--muted)' }} />
+            <input className="ax-input" style={{ paddingLeft: 42, borderRadius: 999 }} placeholder="Search markets" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search markets" />
+          </div>
+          <div className="ax-movers">
+            {coins.length ? markets.map((c) => (
+              <button key={c.id} className="ax-mover" onClick={() => { setTo(c.id); if (from === c.id) setFrom('usd'); toast(`Receiving ${c.symbol.toUpperCase()}`, { icon: <FiArrowUpRight /> }); }}>
+                <img src={c.image} alt="" />
+                <div>{c.name}<small>{c.symbol}</small></div>
+                <div className="ax-mover__right">{usd(c.current_price)}<small className={c.price_change_percentage_24h >= 0 ? 'ax-up' : 'ax-down'}>{pct(c.price_change_percentage_24h)}</small></div>
+              </button>
+            )) : Array.from({ length: 6 }).map((_, i) => <div key={i} style={{ padding: '10px 12px' }}><Skel h={32} /></div>)}
+          </div>
+        </motion.section>
+      </div>
 
-            <Stack spacing={2} sx={{ mt: 4 }}>
-                <Stack direction="row" justifyContent="space-between">
-                    <Typography variant="caption" sx={{ fontWeight: 600, color: 'text.secondary' }}>Exchange Rate</Typography>
-                    <Typography variant="caption" sx={{ fontWeight: 800 }}>1 BTC = 15.42 ETH</Typography>
-                </Stack>
-                <Stack direction="row" justifyContent="space-between">
-                    <Typography variant="caption" sx={{ fontWeight: 600, color: 'text.secondary' }}>Slippage Tolerance</Typography>
-                    <Typography variant="caption" sx={{ fontWeight: 800 }}>0.5%</Typography>
-                </Stack>
-
-                <Button 
-                    fullWidth 
-                    variant="contained" 
-                    sx={{ 
-                        py: 2, 
-                        borderRadius: 3.5, 
-                        fontWeight: 800, 
-                        textTransform: 'none', 
-                        fontSize: '1.1rem',
-                        bgcolor: 'primary.main',
-                        color: '#000',
-                        boxShadow: 'none',
-                        mt: 2,
-                        '&:hover': { bgcolor: 'primary.dark', boxShadow: 'none' }
-                    }}
-                >
-                    Swap Assets
-                </Button>
-            </Stack>
-          </CardContent>
-        </Card>
-
-        <Box sx={{ width: '100%' }}>
-            <MarketOverview />
-        </Box>
-      </Stack>
-    </Box>
+      <Modal open={confirm} onClose={() => !busy && setConfirm(false)} title="Confirm swap">
+        <div className="ax-kv" style={{ marginBottom: 20 }}>
+          <div><span>You pay</span><span>{num(amt)} {sym(from)}</span></div>
+          <div><span>You receive (est.)</span><span style={{ fontSize: 18 }}>{num(out)} {sym(to)}</span></div>
+          <div><span>Minimum received</span><span>{num(minOut)} {sym(to)}</span></div>
+          <div><span>Fee</span><span>{usd(fee)}</span></div>
+          <div><span>Slippage</span><span>{slip}%</span></div>
+        </div>
+        <button className="ax-btn ax-btn--dark ax-btn--block" style={{ height: 54 }} onClick={execute} disabled={busy}>{busy ? 'Swapping…' : 'Confirm swap'}</button>
+      </Modal>
+    </div>
   );
 };
 

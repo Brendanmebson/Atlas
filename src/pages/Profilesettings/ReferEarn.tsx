@@ -1,135 +1,79 @@
 import React, { useState } from 'react';
-import { motion } from 'framer-motion';
-import {
-  Box,
-  Typography,
-  Card,
-  CardContent,
-  TextField,
-  Button,
-  Stack,
-  alpha,
-  List,
-  ListItem,
-  ListItemText,
-  Paper,
-  InputAdornment,
-} from '@mui/material';
-import {
-  CardGiftcard as GiftIcon,
-  ContentCopy as CopyIcon,
-} from '@mui/icons-material';
+import toast from 'react-hot-toast';
+import { FiCheck, FiCopy, FiGift, FiSend, FiShare2 } from 'react-icons/fi';
+import { EmptyState, Ghosts, useLocalState } from '../../components/ui/kit';
+import { YieldIcon } from '../Landing/FeatureIcons';
+
+type Invite = { email: string; at: number };
+const CODE = 'ATLAS-JT48';
 
 const ReferEarn: React.FC = () => {
-  const [referralCode] = useState('X6EG7');
-  const [referralList] = useState<string[]>([]);
+  const [invites, setInvites] = useLocalState<Invite[]>('atlas-invites', []);
+  const [email, setEmail] = useState('');
+  const [copied, setCopied] = useState(false);
+  const link = `${window.location.origin}/?ref=${CODE}`;
 
-  const copyToClipboard = (text: string) => {
-    navigator.clipboard.writeText(text);
+  const copy = async (text: string) => {
+    try { await navigator.clipboard.writeText(text); } catch { /* blocked */ }
+    setCopied(true);
+    toast.success('Copied to clipboard');
+    setTimeout(() => setCopied(false), 1500);
+  };
+
+  const share = async () => {
+    if (navigator.share) {
+      try { await navigator.share({ title: 'Join me on Atlas', text: `Use my code ${CODE} and we both get $25 in BTC.`, url: link }); } catch { /* cancelled */ }
+    } else copy(link);
+  };
+
+  const invite = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return toast.error('Enter a valid email');
+    if (invites.some((i) => i.email === email)) return toast.error('Already invited');
+    setInvites((i) => [{ email, at: Date.now() }, ...i]);
+    setEmail('');
+    toast.success(`Invite sent to ${email}`);
   };
 
   return (
-    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-      <Box sx={{ maxWidth: 600, mx: 'auto' }}>
-        <Card sx={{ 
-            borderRadius: 5, 
-            border: '1px solid rgba(0,0,0,0.04)', 
-            boxShadow: '0 8px 32px rgba(0,0,0,0.02)',
-            bgcolor: 'white',
-            overflow: 'hidden',
-            p: 1
-        }}>
-          <CardContent sx={{ p: 4 }}>
-            <Stack direction="row" spacing={3} alignItems="center" sx={{ mb: 4 }}>
-              <Box sx={{ p: 2, borderRadius: 3, bgcolor: alpha('#00ffa3', 0.1), color: '#00b372', display: 'flex' }}>
-                <GiftIcon sx={{ fontSize: 32 }} />
-              </Box>
-              <Box>
-                <Typography variant="h6" sx={{ fontWeight: 800 }}>Refer & Earn Program</Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500 }}>Share the experience with your friends</Typography>
-              </Box>
-            </Stack>
+    <div className="ax-stack">
+      <section className="ax-card ax-card--dark">
+        <Ghosts boxes={[{ right: 22, top: 22, width: 80, height: 80 }, { right: 112, top: 70, width: 40, height: 40 }]} />
+        <div style={{ position: 'relative', maxWidth: 520 }}>
+          <YieldIcon width={40} height={40} />
+          <h2 style={{ fontSize: 34, fontWeight: 500, letterSpacing: '-0.04em', margin: '18px 0 8px' }}>Give $25, get $25.</h2>
+          <p className="ax-card__sub" style={{ fontSize: 16, lineHeight: 1.6 }}>When a friend signs up with your code and makes their first trade, you both get $25 in Bitcoin.</p>
+        </div>
+        <div className="ax-code" style={{ marginTop: 24, position: 'relative' }}>
+          <span>{CODE}</span>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button className="ax-btn ax-btn--white" style={{ height: 42 }} onClick={() => copy(CODE)}>{copied ? <FiCheck /> : <FiCopy />} Copy</button>
+            <button className="ax-btn" style={{ height: 42, background: '#26262c', color: '#fff' }} onClick={share}><FiShare2 /> Share</button>
+          </div>
+        </div>
+      </section>
 
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 5, lineHeight: 1.8, fontWeight: 500 }}>
-                When your friends join the FUREX App via your referral code, you gain points after their first trade, 
-                and stand a chance to win an amazing prize through our weekly leaderboard!
-            </Typography>
+      <div className="ax-three">
+        {[{ l: 'Friends invited', v: invites.length }, { l: 'Joined', v: 0 }, { l: 'Earned', v: '$0' }].map((s) => (
+          <section key={s.l} className="ax-card"><div className="ax-stat__label">{s.l}</div><div className="ax-stat__num" style={{ marginTop: 8 }}>{s.v}</div></section>
+        ))}
+      </div>
 
-            <Stack spacing={4}>
-              <Box>
-                <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary', mb: 1.5, display: 'block', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Your Unique Referral Code</Typography>
-                <TextField
-                  fullWidth
-                  value={referralCode}
-                  InputProps={{
-                    readOnly: true,
-                    sx: { height: 64, borderRadius: 4, fontWeight: 800, fontSize: '1.2rem', letterSpacing: '0.1em', bgcolor: alpha('#000', 0.01) },
-                    endAdornment: (
-                      <InputAdornment position="end">
-                        <Button 
-                          variant="contained" 
-                          onClick={() => copyToClipboard(referralCode)}
-                          startIcon={<CopyIcon />}
-                          sx={{ 
-                              borderRadius: 3, 
-                              textTransform: 'none', 
-                              fontWeight: 800, 
-                              px: 3, 
-                              py: 1,
-                              bgcolor: 'primary.main',
-                              color: '#000',
-                              boxShadow: 'none',
-                              '&:hover': { bgcolor: 'primary.dark', boxShadow: 'none' }
-                          }}
-                        >
-                          Copy
-                        </Button>
-                      </InputAdornment>
-                    ),
-                  }}
-                  sx={{ '& .MuiOutlinedInput-notchedOutline': { borderColor: 'rgba(0,0,0,0.05)' } }}
-                />
-              </Box>
-
-              <Box>
-                <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary', mb: 1.5, display: 'block', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Friends Referred</Typography>
-                <Box 
-                  sx={{ 
-                    p: 4, 
-                    borderRadius: 4, 
-                    bgcolor: alpha('#000', 0.01), 
-                    border: '1px dashed rgba(0,0,0,0.1)', 
-                    minHeight: 120,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    justifyContent: 'center'
-                  }}
-                >
-                  {referralList.length > 0 ? (
-                    <List sx={{ width: '100%', p: 0 }}>
-                      {referralList.map((referral, index) => (
-                        <ListItem key={index} sx={{ px: 2, py: 1.5, borderBottom: '1px solid rgba(0,0,0,0.03)' }}>
-                          <ListItemText 
-                            primary={referral} 
-                            primaryTypographyProps={{ fontWeight: 700 }}
-                          />
-                        </ListItem>
-                      ))}
-                    </List>
-                  ) : (
-                    <>
-                        <Typography variant="body2" color="text.disabled" sx={{ fontWeight: 600, mb: 1 }}>No referrals yet</Typography>
-                        <Button variant="text" sx={{ fontWeight: 800, textTransform: 'none', color: 'primary.main' }}>Invite Friends Now</Button>
-                    </>
-                  )}
-                </Box>
-              </Box>
-            </Stack>
-          </CardContent>
-        </Card>
-      </Box>
-    </motion.div>
+      <section className="ax-card">
+        <div className="ax-card__head"><div><h2 className="ax-card__title">Invite by email</h2><p className="ax-card__sub">We’ll send them your link</p></div></div>
+        <form onSubmit={invite} style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <input className="ax-input" style={{ flex: 1, minWidth: 220 }} type="email" placeholder="friend@example.com" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Friend's email" />
+          <button className="ax-btn ax-btn--dark" type="submit" style={{ height: 52 }}><FiSend /> Send invite</button>
+        </form>
+        {invites.length ? (
+          <div className="ax-rows" style={{ marginTop: 16 }}>
+            {invites.map((i) => (
+              <div key={i.email} className="ax-row"><div className="ax-row__ic"><FiSend /></div><div className="ax-row__txt"><b>{i.email}</b><small>Invited {new Date(i.at).toLocaleDateString()}</small></div><span className="ax-chip">Pending</span></div>
+            ))}
+          </div>
+        ) : <EmptyState icon={<FiGift />} title="No referrals yet" body="Invite a friend and track their progress here." />}
+      </section>
+    </div>
   );
 };
 

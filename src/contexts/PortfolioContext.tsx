@@ -136,7 +136,11 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           const newAvgPrice = ((existingAsset.amount * existingAsset.avgBuyPrice) + transaction.total) / newAmount;
           return prev.map(asset => 
             asset.id === transaction.coinId 
-              ? { ...asset, amount: newAmount, avgBuyPrice: newAvgPrice }
+              ? (() => {
+                  const value = newAmount * asset.currentPrice;
+                  const pnl = value - newAmount * newAvgPrice;
+                  return { ...asset, amount: newAmount, avgBuyPrice: newAvgPrice, value, pnl, pnlPercentage: (pnl / (newAmount * newAvgPrice)) * 100 };
+                })()
               : asset
           );
         } else {
@@ -161,6 +165,24 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         }
         return prev;
       });
+    } else if (transaction.type === 'sell') {
+      setPortfolio(prev =>
+        prev
+          .map(asset => {
+            if (asset.id !== transaction.coinId) return asset;
+            const newAmount = Math.max(0, asset.amount - transaction.amount);
+            const currentValue = newAmount * asset.currentPrice;
+            const pnl = currentValue - newAmount * asset.avgBuyPrice;
+            return {
+              ...asset,
+              amount: newAmount,
+              value: currentValue,
+              pnl,
+              pnlPercentage: newAmount ? (pnl / (newAmount * asset.avgBuyPrice)) * 100 : 0,
+            };
+          })
+          .filter(asset => asset.amount > 1e-12)
+      );
     }
   };
 

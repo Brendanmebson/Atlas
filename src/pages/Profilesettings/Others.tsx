@@ -1,74 +1,66 @@
-import React from 'react';
-import { motion } from 'framer-motion';
-import {
-  Box,
-  Typography,
-  Stack,
-  alpha,
-  useTheme as useMuiTheme,
-} from '@mui/material';
-import {
-  HelpOutline as HelpIcon,
-  InfoOutlined as InfoIcon,
-  Logout as LogoutIcon,
-  DeleteForever as DeleteIcon,
-  ChevronRight as ChevronRightIcon,
-} from '@mui/icons-material';
+import React, { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import toast from 'react-hot-toast';
+import { FiArrowUpRight, FiDownload, FiFileText, FiHelpCircle, FiInfo, FiLogOut, FiTrash2 } from 'react-icons/fi';
+import { Modal } from '../../components/ui/kit';
+
+const ATLAS_KEYS = ['atlas-cash', 'atlas-open-orders', 'atlas-notifications', 'atlas-price-alerts', 'atlas-profile', 'atlas-prefs', 'atlas-invites', 'atlas-devices', 'atlas-2fa', 'atlas-passkey', 'atlas-allowlist', 'atlas-hide-balances-v2'];
 
 const Others: React.FC = () => {
-  const muiTheme = useMuiTheme();
+  const navigate = useNavigate();
+  const [confirm, setConfirm] = useState<'logout' | 'delete' | null>(null);
+  const [typed, setTyped] = useState('');
 
-  const settings = [
-    { icon: <HelpIcon />, title: 'Help & Support', description: 'Get assistance with your account', color: '#3B82F6' },
-    { icon: <InfoIcon />, title: 'About Atlas', description: 'Learn more about the platform', color: '#8B5CF6' },
-    { icon: <LogoutIcon />, title: 'Logout', description: 'Sign out from your account', color: '#F7931A' },
-    { icon: <DeleteIcon />, title: 'Delete Account', description: 'Permanently delete your account', color: '#ff5252' },
-  ];
+  const exportData = () => {
+    const data: Record<string, unknown> = {};
+    ATLAS_KEYS.forEach((k) => { try { const v = localStorage.getItem(k); if (v) data[k] = JSON.parse(v); } catch { /* ignore */ } });
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'atlas-account-data.json';
+    a.click();
+    URL.revokeObjectURL(a.href);
+    toast.success('Export downloaded');
+  };
+
+  const reset = () => {
+    ATLAS_KEYS.forEach((k) => { try { localStorage.removeItem(k); } catch { /* ignore */ } });
+  };
 
   return (
-    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-      <Typography variant="h6" sx={{ fontWeight: 800, mb: 4 }}>Other Settings</Typography>
-      <Stack spacing={2}>
-        {settings.map((item) => (
-          <Box
-            key={item.title}
-            sx={{
-              p: 2.5,
-              borderRadius: 4,
-              cursor: 'pointer',
-              bgcolor: 'white',
-              border: '1px solid rgba(0,0,0,0.04)',
-              boxShadow: '0 4px 12px rgba(0,0,0,0.02)',
-              display: 'flex',
-              alignItems: 'center',
-              transition: 'all 0.2s ease',
-              '&:hover': {
-                transform: 'translateY(-2px)',
-                boxShadow: '0 8px 24px rgba(0,0,0,0.05)',
-                borderColor: alpha(item.color, 0.2),
-                bgcolor: alpha(item.color, 0.01)
-              }
-            }}
-          >
-            <Box sx={{ 
-                p: 1.5, 
-                borderRadius: 2.5, 
-                bgcolor: alpha(item.color, 0.1), 
-                color: item.color,
-                mr: 3,
-                display: 'flex'
-            }}>
-              {React.cloneElement(item.icon as React.ReactElement, { fontSize: 'medium' })}
-            </Box>
-            <Box sx={{ flex: 1 }}>
-              <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>{item.title}</Typography>
-              <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500 }}>{item.description}</Typography>
-            </Box>
-            <ChevronRightIcon sx={{ color: 'text.disabled' }} />
-          </Box>
-        ))}
-      </Stack>
-    </motion.div>
+    <div className="ax-stack">
+      <section className="ax-card">
+        <div className="ax-rows">
+          <Link className="ax-row" to="/help" style={{ color: 'inherit', textDecoration: 'none' }}><div className="ax-row__ic"><FiHelpCircle /></div><div className="ax-row__txt"><b>Help & support</b><small>Guides, answers and a way to reach a real person</small></div><FiArrowUpRight /></Link>
+          <button className="ax-row" style={{ border: 0, borderTop: '1px solid var(--line)', background: 'none', width: '100%', textAlign: 'left', font: 'inherit', color: 'inherit' }} onClick={exportData}><div className="ax-row__ic"><FiDownload /></div><div className="ax-row__txt"><b>Export my data</b><small>Download your Atlas settings and activity as JSON</small></div></button>
+          <button className="ax-row" style={{ border: 0, borderTop: '1px solid var(--line)', background: 'none', width: '100%', textAlign: 'left', font: 'inherit', color: 'inherit' }} onClick={() => navigate('/privacy')}><div className="ax-row__ic"><FiFileText /></div><div className="ax-row__txt"><b>Privacy policy</b><small>What we collect and how we protect it</small></div><FiArrowUpRight /></button>
+          <button className="ax-row" style={{ border: 0, borderTop: '1px solid var(--line)', background: 'none', width: '100%', textAlign: 'left', font: 'inherit', color: 'inherit' }} onClick={() => navigate('/terms')}><div className="ax-row__ic"><FiFileText /></div><div className="ax-row__txt"><b>Terms of service</b><small>The rules for using Atlas</small></div><FiArrowUpRight /></button>
+          <div className="ax-row"><div className="ax-row__ic"><FiInfo /></div><div className="ax-row__txt"><b>About Atlas</b><small>Version 2.0 · Built for people who want the full picture</small></div></div>
+        </div>
+      </section>
+
+      <section className="ax-card">
+        <div className="ax-rows">
+          <div className="ax-row"><div className="ax-row__ic"><FiLogOut /></div><div className="ax-row__txt"><b>Log out</b><small>Return to the Atlas homepage</small></div><button className="ax-pill-btn" onClick={() => setConfirm('logout')}>Log out</button></div>
+          <div className="ax-row ax-row--danger"><div className="ax-row__ic"><FiTrash2 /></div><div className="ax-row__txt"><b>Delete account</b><small>Erases your local Atlas data. This can’t be undone.</small></div><button className="ax-pill-btn" style={{ color: 'var(--red)' }} onClick={() => setConfirm('delete')}>Delete</button></div>
+        </div>
+      </section>
+
+      <Modal open={confirm === 'logout'} onClose={() => setConfirm(null)} title="Log out of Atlas?">
+        <p style={{ color: 'var(--muted)', margin: '0 0 20px' }}>You can sign back in any time.</p>
+        <div style={{ display: 'flex', gap: 10 }}>
+          <button className="ax-btn ax-btn--light" style={{ flex: 1 }} onClick={() => setConfirm(null)}>Cancel</button>
+          <button className="ax-btn ax-btn--dark" style={{ flex: 1 }} onClick={() => { toast.success('Logged out'); navigate('/'); }}>Log out</button>
+        </div>
+      </Modal>
+
+      <Modal open={confirm === 'delete'} onClose={() => { setConfirm(null); setTyped(''); }} title="Delete account">
+        <p style={{ color: 'var(--muted)', margin: '0 0 16px', lineHeight: 1.6 }}>This clears your profile, settings, alerts, open orders and demo balance from this browser. Type <b style={{ color: 'var(--ink)' }}>DELETE</b> to confirm.</p>
+        <input className="ax-input" value={typed} onChange={(e) => setTyped(e.target.value)} aria-label="Type DELETE to confirm" style={{ marginBottom: 16 }} />
+        <button className="ax-btn ax-btn--block" style={{ height: 52, background: 'var(--red)', color: '#fff' }} disabled={typed !== 'DELETE'}
+          onClick={() => { reset(); toast.success('Account data deleted'); navigate('/'); }}>Delete everything</button>
+      </Modal>
+    </div>
   );
 };
 

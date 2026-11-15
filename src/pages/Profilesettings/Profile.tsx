@@ -1,225 +1,149 @@
-import React, { useState } from 'react';
-import { motion } from 'framer-motion';
-import {
-  Box,
-  Typography,
-  Tabs,
-  Tab,
-  TextField,
-  Avatar,
-  Button,
-  IconButton,
-  Card,
-  CardContent,
-  Stack,
-  Divider,
-  alpha,
-  MenuItem,
-  Alert,
-} from '@mui/material';
-import {
-  PhotoCamera as CameraIcon,
-  Info as InfoIcon,
-} from '@mui/icons-material';
+import React, { useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
+import toast from 'react-hot-toast';
+import { FiCheck, FiCopy, FiGift, FiLock, FiMoreHorizontal, FiSliders, FiUpload, FiUser } from 'react-icons/fi';
+import { PageHead, reveal, useLocalState } from '../../components/ui/kit';
 import Securitysettings from './Securitysettings';
 import Preference from './Preference';
 import Others from './Others';
 import ReferEarn from './ReferEarn';
 
-const countries = [
-  'United States', 'Canada', 'United Kingdom', 'Australia', 'Germany',
-  'France', 'Italy', 'Spain', 'Netherlands', 'Sweden',
-  'Switzerland', 'Japan', 'China', 'India', 'Brazil',
-  'Russia', 'Mexico', 'South Korea', 'Indonesia', 'Saudi Arabia',
-  'Turkey', 'South Africa', 'Argentina', 'Norway', 'Denmark',
-  'Finland', 'Ireland', 'Belgium', 'Austria', 'New Zealand',
-  'Malaysia', 'Singapore', 'Philippines', 'Thailand', 'Vietnam',
-  'United Arab Emirates', 'Israel', 'Chile', 'Colombia', 'Egypt',
-  'Nigeria', 'Kenya', 'Pakistan', 'Bangladesh', 'Sri Lanka',
-  'Portugal', 'Greece', 'Czech Republic', 'Poland', 'Hungary'
+export type AccountTab = 'profile' | 'security' | 'preferences' | 'refer' | 'other';
+
+const TABS: { id: AccountTab; label: string; icon: React.ReactNode }[] = [
+  { id: 'profile', label: 'Personal info', icon: <FiUser /> },
+  { id: 'security', label: 'Security', icon: <FiLock /> },
+  { id: 'preferences', label: 'Preferences', icon: <FiSliders /> },
+  { id: 'refer', label: 'Refer & earn', icon: <FiGift /> },
+  { id: 'other', label: 'Other', icon: <FiMoreHorizontal /> },
 ];
 
-const Profile: React.FC = () => {
-  const [activeTab, setActiveTab] = useState(0);
-  const [fullName, setFullName] = useState('Brendan Mebson');
-  const [email, setEmail] = useState('brendan@example.com');
-  const [userID] = useState('4A0EF');
-  const [phoneNumber, setPhoneNumber] = useState('+1 234 567 890');
-  const [dob, setDob] = useState('1995-05-15');
-  const [country, setCountry] = useState('Canada');
-  const [kycLevel] = useState('Tier 1');
+const PATH_FOR: Partial<Record<AccountTab, string>> = { preferences: '/settings', security: '/security' };
 
-  const handleTabChange = (_event: React.SyntheticEvent, newValue: number) => {
-    setActiveTab(newValue);
+export type ProfileData = { name: string; email: string; phone: string; country: string; avatar: string };
+export const DEFAULT_PROFILE: ProfileData = {
+  name: 'Jordan Taylor',
+  email: 'jordan@atlas.app',
+  phone: '+1 415 555 0142',
+  country: 'United States',
+  avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=240&q=80',
+};
+
+const PersonalInfo: React.FC = () => {
+  const [saved, setSaved] = useLocalState<ProfileData>('atlas-profile', DEFAULT_PROFILE);
+  const [form, setForm] = useState<ProfileData>(saved);
+  const [errors, setErrors] = useState<Partial<Record<keyof ProfileData, string>>>({});
+  const [copied, setCopied] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const dirty = JSON.stringify(form) !== JSON.stringify(saved);
+  const userId = 'ATL-48213-JT';
+
+  const set = (k: keyof ProfileData) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    setForm((f) => ({ ...f, [k]: e.target.value }));
+    setErrors((x) => ({ ...x, [k]: undefined }));
   };
 
+  const onFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!/^image\/(png|jpe?g|gif|webp)$/.test(file.type)) return toast.error('Use a JPG, PNG, GIF or WebP image');
+    if (file.size > 2 * 1024 * 1024) return toast.error('Image must be under 2MB');
+    const reader = new FileReader();
+    reader.onload = () => setForm((f) => ({ ...f, avatar: String(reader.result) }));
+    reader.readAsDataURL(file);
+  };
+
+  const save = (e: React.FormEvent) => {
+    e.preventDefault();
+    const next: typeof errors = {};
+    if (form.name.trim().length < 2) next.name = 'Enter your full name';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(form.email)) next.email = 'Enter a valid email';
+    if (form.phone && !/^\+?[\d\s()-]{7,}$/.test(form.phone)) next.phone = 'Enter a valid phone number';
+    setErrors(next);
+    if (Object.keys(next).length) return;
+    setSaved(form);
+    toast.success('Profile saved');
+  };
+
+  const field = (k: keyof ProfileData, label: string, input: React.ReactNode) => (
+    <div className={`ax-field ${errors[k] ? 'has-error' : ''}`}><label htmlFor={`pf-${k}`}>{label}</label>{input}{errors[k] && <span className="ax-field__err">{errors[k]}</span>}</div>
+  );
+
   return (
-    <Box sx={{ flexGrow: 1, mt: 1 }}>
-        <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 4 }}>
-            <Box>
-                <Typography variant="h4" sx={{ fontWeight: 800, letterSpacing: '-0.02em', mb: 0.5 }}>Account Settings</Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500 }}>
-                    Manage your personal information and account preferences
-                </Typography>
-            </Box>
-        </Stack>
+    <div className="ax-stack">
+      <section className="ax-card">
+        <div className="ax-profile-top">
+          <img src={form.avatar} alt="Profile" />
+          <div style={{ flex: 1, minWidth: 200 }}>
+            <b>{saved.name}</b>
+            <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 8, flexWrap: 'wrap' }}>
+              <span className="ax-badge"><FiCheck /> KYC verified</span>
+              <button className="ax-pill-btn" onClick={async () => { try { await navigator.clipboard.writeText(userId); } catch { /* blocked */ } setCopied(true); setTimeout(() => setCopied(false), 1500); }}>
+                {copied ? <FiCheck /> : <FiCopy />} {userId}
+              </button>
+            </div>
+          </div>
+          <input ref={fileRef} type="file" accept="image/*" hidden onChange={onFile} />
+          <button className="ax-btn ax-btn--light" onClick={() => fileRef.current?.click()}><FiUpload /> Upload photo</button>
+        </div>
+      </section>
 
-      <Card sx={{ borderRadius: 5, border: '1px solid rgba(0,0,0,0.04)', boxShadow: '0 10px 40px rgba(0,0,0,0.02)', overflow: 'hidden', bgcolor: 'white' }}>
-        <Box sx={{ borderBottom: '1px solid rgba(0,0,0,0.03)', px: 2 }}>
-          <Tabs 
-            value={activeTab} 
-            onChange={handleTabChange}
-            variant="scrollable"
-            scrollButtons="auto"
-            sx={{
-              '& .MuiTab-root': {
-                textTransform: 'none',
-                fontWeight: 800,
-                minWidth: 120,
-                py: 3,
-                fontSize: '0.95rem',
-                color: 'text.secondary',
-                '&.Mui-selected': { color: 'primary.main' }
-              },
-              '& .MuiTabs-indicator': {
-                height: 3,
-                borderRadius: '3px 3px 0 0',
-                backgroundColor: 'primary.main',
-              }
-            }}
-          >
-            <Tab label="Personal Info" />
-            <Tab label="Security" />
-            <Tab label="Preference" />
-            <Tab label="Refer & Earn" />
-            <Tab label="Others" />
-          </Tabs>
-        </Box>
+      <section className="ax-card">
+        <div className="ax-card__head"><div><h2 className="ax-card__title">Basic information</h2><p className="ax-card__sub">Used for verification and receipts</p></div></div>
+        <form className="ax-form" onSubmit={save} noValidate>
+          <div className="ax-form__row">
+            {field('name', 'Full name', <input id="pf-name" value={form.name} onChange={set('name')} autoComplete="name" />)}
+            {field('email', 'Email address', <input id="pf-email" type="email" value={form.email} onChange={set('email')} autoComplete="email" />)}
+          </div>
+          <div className="ax-form__row">
+            {field('phone', 'Phone number', <input id="pf-phone" type="tel" value={form.phone} onChange={set('phone')} autoComplete="tel" />)}
+            {field('country', 'Country', (
+              <select id="pf-country" value={form.country} onChange={set('country')}>
+                {['United States', 'United Kingdom', 'Germany', 'Nigeria', 'Canada', 'Singapore', 'Australia'].map((c) => <option key={c}>{c}</option>)}
+              </select>
+            ))}
+          </div>
+          <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+            <button type="button" className="ax-btn ax-btn--light" disabled={!dirty} onClick={() => { setForm(saved); setErrors({}); }}>Discard</button>
+            <button type="submit" className="ax-btn ax-btn--dark" disabled={!dirty}>Save changes</button>
+          </div>
+        </form>
+      </section>
+    </div>
+  );
+};
 
-        <CardContent sx={{ p: 5 }}>
-          {activeTab === 0 && (
-            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-              <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, gap: 6 }}>
-                <Box sx={{ flex: 1 }}>
-                  <Typography variant="h6" sx={{ fontWeight: 800, mb: 4 }}>Basic Information</Typography>
-                  <Stack spacing={3}>
-                    <Box>
-                        <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary', mb: 1, display: 'block' }}>Full Name</Typography>
-                        <TextField
-                            fullWidth
-                            value={fullName}
-                            onChange={(e) => setFullName(e.target.value)}
-                            sx={{ '& .MuiOutlinedInput-root': { borderRadius: 3, bgcolor: alpha('#000', 0.01) } }}
-                        />
-                    </Box>
-                    <Box>
-                        <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary', mb: 1, display: 'block' }}>Email Address</Typography>
-                        <TextField
-                            fullWidth
-                            value={email}
-                            onChange={(e) => setEmail(e.target.value)}
-                            sx={{ '& .MuiOutlinedInput-root': { borderRadius: 3, bgcolor: alpha('#000', 0.01) } }}
-                        />
-                    </Box>
-                    <Box sx={{ display: 'flex', gap: 3 }}>
-                        <Box sx={{ flex: 1 }}>
-                            <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary', mb: 1, display: 'block' }}>UserID</Typography>
-                            <TextField
-                                fullWidth
-                                value={userID}
-                                InputProps={{ readOnly: true }}
-                                disabled
-                                sx={{ '& .MuiOutlinedInput-root': { borderRadius: 3, bgcolor: alpha('#000', 0.03) } }}
-                            />
-                        </Box>
-                        <Box sx={{ flex: 1 }}>
-                            <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary', mb: 1, display: 'block' }}>KYC Status</Typography>
-                            <TextField
-                                fullWidth
-                                value={kycLevel}
-                                InputProps={{ readOnly: true }}
-                                disabled
-                                sx={{ '& .MuiOutlinedInput-root': { borderRadius: 3, bgcolor: alpha('#000', 0.03) } }}
-                            />
-                        </Box>
-                    </Box>
-                    <Box>
-                        <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary', mb: 1, display: 'block' }}>Phone Number</Typography>
-                        <TextField
-                            fullWidth
-                            value={phoneNumber}
-                            onChange={(e) => setPhoneNumber(e.target.value)}
-                            sx={{ '& .MuiOutlinedInput-root': { borderRadius: 3, bgcolor: alpha('#000', 0.01) } }}
-                        />
-                    </Box>
-                  </Stack>
-                </Box>
+const Profile: React.FC<{ tab?: AccountTab }> = ({ tab: forced }) => {
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const tab: AccountTab = forced ?? ((params.get('tab') as AccountTab) || 'profile');
 
-                <Divider orientation="vertical" flexItem sx={{ display: { xs: 'none', md: 'block' } }} />
+  const go = (t: AccountTab) => navigate(PATH_FOR[t] ?? (t === 'profile' ? '/profile' : `/profile?tab=${t}`));
 
-                <Box sx={{ flex: 1 }}>
-                  <Typography variant="h6" sx={{ fontWeight: 800, mb: 4 }}>Profile Picture</Typography>
-                  <Stack spacing={4} alignItems="center">
-                    <Box sx={{ position: 'relative' }}>
-                        <Avatar sx={{ width: 140, height: 140, bgcolor: alpha('#00ffa3', 0.1), border: '2px solid rgba(0,0,0,0.05)', fontSize: '3rem', fontWeight: 800, color: 'primary.main' }}>
-                            {fullName.split(' ').map(n => n[0]).join('')}
-                        </Avatar>
-                        <IconButton
-                            sx={{
-                            position: 'absolute',
-                            bottom: 5,
-                            right: 5,
-                            bgcolor: 'primary.main',
-                            color: '#000',
-                            boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
-                            '&:hover': { bgcolor: 'primary.dark' },
-                            }}
-                        >
-                            <CameraIcon fontSize="small" />
-                        </IconButton>
-                    </Box>
-                    <Box sx={{ textAlign: 'center' }}>
-                        <Typography variant="body2" sx={{ fontWeight: 700, mb: 1 }}>Upload a new photo</Typography>
-                        <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>JPG, GIF or PNG. Max size of 2MB.</Typography>
-                    </Box>
-
-                    <Stack direction="row" spacing={2} sx={{ width: '100%', mt: 2 }}>
-                        <Button
-                            fullWidth
-                            variant="outlined"
-                            sx={{ borderRadius: 3, fontWeight: 800, py: 1.5, textTransform: 'none', border: '1px solid rgba(0,0,0,0.1)', color: 'text.primary' }}
-                        >
-                            Reset
-                        </Button>
-                        <Button
-                            fullWidth
-                            variant="contained"
-                            sx={{ borderRadius: 3, fontWeight: 800, py: 1.5, textTransform: 'none', bgcolor: 'primary.main', color: '#000', boxShadow: 'none', '&:hover': { bgcolor: 'primary.dark', boxShadow: 'none' } }}
-                        >
-                            Save Changes
-                        </Button>
-                    </Stack>
-                  </Stack>
-
-                  <Alert 
-                    severity="info" 
-                    icon={<InfoIcon />}
-                    sx={{ mt: 6, borderRadius: 3, bgcolor: alpha('#3B82F6', 0.05), border: '1px solid ' + alpha('#3B82F6', 0.1), '& .MuiAlert-message': { fontWeight: 600, color: '#1e40af' } }}
-                  >
-                    To change your security settings or verified identity, please visit the Security tab.
-                  </Alert>
-                </Box>
-              </Box>
-            </motion.div>
-          )}
-
-          {activeTab === 1 && <Securitysettings />}
-          {activeTab === 2 && <Preference />}
-          {activeTab === 3 && <ReferEarn />}
-          {activeTab === 4 && <Others />}
-        </CardContent>
-      </Card>
-    </Box>
+  return (
+    <div className="ax-page">
+      <PageHead eyebrow="Account" title="Make Atlas yours." />
+      <div className="ax-acct">
+        <motion.nav className="ax-card ax-acct__nav" aria-label="Account sections" {...reveal(1)}>
+          {TABS.map((t) => (
+            <button key={t.id} className={tab === t.id ? 'is-active' : ''} onClick={() => go(t.id)} aria-current={tab === t.id ? 'page' : undefined}>
+              {tab === t.id && <motion.span layoutId="acct-nav" className="ax-nav__bg" transition={{ type: 'spring', stiffness: 420, damping: 36 }} />}
+              {t.icon}<span>{t.label}</span>
+            </button>
+          ))}
+        </motion.nav>
+        <AnimatePresence mode="wait">
+          <motion.div key={tab} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.25 }} style={{ minWidth: 0 }}>
+            {tab === 'profile' && <PersonalInfo />}
+            {tab === 'security' && <Securitysettings />}
+            {tab === 'preferences' && <Preference />}
+            {tab === 'refer' && <ReferEarn />}
+            {tab === 'other' && <Others />}
+          </motion.div>
+        </AnimatePresence>
+      </div>
+    </div>
   );
 };
 

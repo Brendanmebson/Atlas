@@ -1,77 +1,49 @@
 import React from 'react';
-import { motion } from 'framer-motion';
-import {
-  Box,
-  Typography,
-  Stack,
-  alpha,
-  useTheme as useMuiTheme,
-} from '@mui/material';
-import {
-  CheckCircle as CheckCircleIcon,
-  AttachMoney as MoneyIcon,
-  AccountBalanceWallet as WalletIcon,
-  Language as GlobeIcon,
-  Notifications as BellIcon,
-  ChevronRight as ChevronRightIcon,
-} from '@mui/icons-material';
+import toast from 'react-hot-toast';
+import { FiBell, FiDollarSign, FiGlobe, FiMail, FiMoon, FiTrendingUp } from 'react-icons/fi';
+import { Switch, useLocalState } from '../../components/ui/kit';
 
-const Preferences: React.FC = () => {
-  const muiTheme = useMuiTheme();
+type Prefs = {
+  currency: string; language: string; theme: 'Light' | 'Dark' | 'System';
+  push: boolean; email: boolean; priceMoves: boolean; weekly: boolean;
+};
+const DEFAULTS: Prefs = { currency: 'USD', language: 'English', theme: 'Light', push: true, email: true, priceMoves: true, weekly: false };
 
-  const settings = [
-    { icon: <CheckCircleIcon />, title: 'Verification', description: 'Verify your identity to increase limits', color: '#00ffa3' },
-    { icon: <MoneyIcon />, title: 'Currency', description: 'Change your primary currency from NGN', color: '#3B82F6' },
-    { icon: <WalletIcon />, title: 'Accounts', description: 'Add and remove bank accounts', color: '#8B5CF6' },
-    { icon: <GlobeIcon />, title: 'Language', description: 'Set your preferred language', color: '#F7931A' },
-    { icon: <BellIcon />, title: 'Notifications', description: 'Manage your notification settings', color: '#E91E63' },
-  ];
+const Preference: React.FC = () => {
+  const [prefs, setPrefs] = useLocalState<Prefs>('atlas-prefs', DEFAULTS);
+  const set = <K extends keyof Prefs>(k: K, v: Prefs[K], msg?: string) => {
+    setPrefs((p) => ({ ...p, [k]: v }));
+    toast.success(msg ?? 'Preference saved');
+  };
 
   return (
-    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-      <Typography variant="h6" sx={{ fontWeight: 800, mb: 4 }}>App Preferences</Typography>
-      <Stack spacing={2}>
-        {settings.map((item) => (
-          <Box
-            key={item.title}
-            sx={{
-              p: 2.5,
-              borderRadius: 4,
-              cursor: 'pointer',
-              bgcolor: 'white',
-              border: '1px solid rgba(0,0,0,0.04)',
-              boxShadow: '0 4px 12px rgba(0,0,0,0.02)',
-              display: 'flex',
-              alignItems: 'center',
-              transition: 'all 0.2s ease',
-              '&:hover': {
-                transform: 'translateY(-2px)',
-                boxShadow: '0 8px 24px rgba(0,0,0,0.05)',
-                borderColor: alpha(item.color, 0.2),
-                bgcolor: alpha(item.color, 0.01)
-              }
-            }}
-          >
-            <Box sx={{ 
-                p: 1.5, 
-                borderRadius: 2.5, 
-                bgcolor: alpha(item.color, 0.1), 
-                color: item.color,
-                mr: 3,
-                display: 'flex'
-            }}>
-              {React.cloneElement(item.icon as React.ReactElement, { fontSize: 'medium' })}
-            </Box>
-            <Box sx={{ flex: 1 }}>
-              <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>{item.title}</Typography>
-              <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500 }}>{item.description}</Typography>
-            </Box>
-            <ChevronRightIcon sx={{ color: 'text.disabled' }} />
-          </Box>
-        ))}
-      </Stack>
-    </motion.div>
+    <div className="ax-stack">
+      <section className="ax-card">
+        <div className="ax-card__head"><div><h2 className="ax-card__title">Display</h2><p className="ax-card__sub">How Atlas looks and reads</p></div></div>
+        <div className="ax-rows">
+          <div className="ax-row"><div className="ax-row__ic"><FiDollarSign /></div><div className="ax-row__txt"><b>Display currency</b><small>Prices across the app use USD for now</small></div>
+            <div className="ax-field" style={{ width: 140 }}><select aria-label="Display currency" value={prefs.currency} onChange={(e) => set('currency', e.target.value, `Currency set to ${e.target.value}`)}>{['USD', 'EUR', 'GBP', 'NGN', 'JPY'].map((c) => <option key={c}>{c}</option>)}</select></div>
+          </div>
+          <div className="ax-row"><div className="ax-row__ic"><FiGlobe /></div><div className="ax-row__txt"><b>Language</b><small>Interface language</small></div>
+            <div className="ax-field" style={{ width: 140 }}><select aria-label="Language" value={prefs.language} onChange={(e) => set('language', e.target.value, `Language set to ${e.target.value}`)}>{['English', 'Français', 'Deutsch', 'Español', 'Yorùbá'].map((c) => <option key={c}>{c}</option>)}</select></div>
+          </div>
+          <div className="ax-row"><div className="ax-row__ic"><FiMoon /></div><div className="ax-row__txt"><b>Appearance</b><small>Light is the only finished theme today</small></div>
+            <div className="ax-seg">{(['Light', 'Dark', 'System'] as const).map((t) => <button key={t} className={prefs.theme === t ? 'is-active' : ''} onClick={() => set('theme', t, `Appearance: ${t}`)}>{t}</button>)}</div>
+          </div>
+        </div>
+      </section>
+
+      <section className="ax-card">
+        <div className="ax-card__head"><div><h2 className="ax-card__title">Notifications</h2><p className="ax-card__sub">Choose what reaches you</p></div></div>
+        <div className="ax-rows">
+          <div className="ax-row"><div className="ax-row__ic"><FiBell /></div><div className="ax-row__txt"><b>Push notifications</b><small>Trades, transfers and security events</small></div><Switch label="Push notifications" checked={prefs.push} onChange={(v) => set('push', v)} /></div>
+          <div className="ax-row"><div className="ax-row__ic"><FiMail /></div><div className="ax-row__txt"><b>Email receipts</b><small>A receipt for every completed order</small></div><Switch label="Email receipts" checked={prefs.email} onChange={(v) => set('email', v)} /></div>
+          <div className="ax-row"><div className="ax-row__ic"><FiTrendingUp /></div><div className="ax-row__txt"><b>Big price moves</b><small>When an asset you hold moves more than 5% in a day</small></div><Switch label="Big price moves" checked={prefs.priceMoves} onChange={(v) => set('priceMoves', v)} /></div>
+          <div className="ax-row"><div className="ax-row__ic"><FiMail /></div><div className="ax-row__txt"><b>Weekly digest</b><small>Your portfolio performance every Monday</small></div><Switch label="Weekly digest" checked={prefs.weekly} onChange={(v) => set('weekly', v)} /></div>
+        </div>
+      </section>
+    </div>
   );
 };
 
-export default Preferences;
+export default Preference;
