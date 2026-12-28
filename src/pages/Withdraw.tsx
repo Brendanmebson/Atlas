@@ -54,7 +54,7 @@ const Transfer: React.FC = () => {
   const setMode = (m: Mode) => setParams(m === 'Deposit' ? { tab: 'deposit' } : {});
   const { coins } = useCrypto();
   const { portfolio, addTransaction } = usePortfolio();
-  const [cash, setCash] = useLocalState('atlas-cash', STARTING_CASH);
+  const [cash, setCash] = useLocalState('meridianfi-cash', STARTING_CASH);
   const [rail, setRail] = useState<Rail>('Crypto');
   const [coinId, setCoinId] = useState('bitcoin');
   const [netIdx, setNetIdx] = useState(0);

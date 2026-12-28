@@ -48,8 +48,8 @@ const Trade: React.FC = () => {
   const [params, setParams] = useSearchParams();
   const { coins } = useCrypto();
   const { portfolio, addTransaction } = usePortfolio();
-  const [cash, setCash] = useLocalState('atlas-cash', STARTING_CASH);
-  const [orders, setOrders] = useLocalState<OpenOrder[]>('atlas-open-orders', []);
+  const [cash, setCash] = useLocalState('meridianfi-cash', STARTING_CASH);
+  const [orders, setOrders] = useLocalState<OpenOrder[]>('meridianfi-open-orders', []);
   const coinId = params.get('coin') || 'bitcoin';
   const coin = coins.find((c) => c.id === coinId) ?? coins[0];
   const [range, setRange] = useState<RangeKey>('7D');

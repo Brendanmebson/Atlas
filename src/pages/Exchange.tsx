@@ -16,7 +16,7 @@ const Exchange: React.FC = () => {
   const [params] = useSearchParams();
   const { coins } = useCrypto();
   const { portfolio, addTransaction } = usePortfolio();
-  const [cash, setCash] = useLocalState('atlas-cash', STARTING_CASH);
+  const [cash, setCash] = useLocalState('meridianfi-cash', STARTING_CASH);
   const [from, setFrom] = useState(params.get('from') || 'usd');
   const [to, setTo] = useState(params.get('from') && params.get('from') !== 'ethereum' ? 'ethereum' : 'bitcoin');
   const [amount, setAmount] = useState('');
@@ -121,7 +121,7 @@ const Exchange: React.FC = () => {
               <div><span>Price impact</span><span className={impact > 1 ? 'ax-down' : ''}>{impact.toFixed(2)}%</span></div>
               <div><span>Minimum received</span><span>{num(minOut, 6)} {sym(to)}</span></div>
             </div>
-            <div className="ax-route"><SmartRouteIcon /><span>Route: {sym(from)} → Atlas Smart Router → {sym(to)}</span></div>
+            <div className="ax-route"><SmartRouteIcon /><span>Route: {sym(from)} → Meridianfi Smart Router → {sym(to)}</span></div>
             <button className="ax-btn ax-btn--dark ax-btn--block" style={{ height: 56, fontSize: 16 }} onClick={review} disabled={!coins.length}>
               {insufficient ? `Insufficient ${sym(from)}` : <>Review swap <FiArrowRight className="ax-arrow" /></>}
             </button>

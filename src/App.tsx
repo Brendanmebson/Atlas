@@ -1,6 +1,7 @@
 import React from 'react';
-import { Routes, Route, useLocation } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
+import { SHOW_UI_DEMO } from './config/features';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { CryptoProvider } from './contexts/CryptoContext';
 import { PortfolioProvider } from './contexts/PortfolioContext';
@@ -10,6 +11,12 @@ import Portfolio from './pages/Portfolio';
 import Profile from './pages/Profilesettings/Profile';
 import Trade from './pages/Trade';
 import Notifications from './pages/Notifications';
+import Tracker from './pages/Tracker/Tracker';
+import Home from './pages/Home/Home';
+import ToolPage from './pages/Tools/ToolPage';
+import AuthPage from './pages/Auth/AuthPage';
+import { AuthProvider } from './contexts/AuthContext';
+import Markets from './pages/Markets/Markets';
 import Exchange from './pages/Exchange';
 import Landing from './pages/Landing/Landing';
 import Careers from './pages/Info/Careers';
@@ -21,15 +28,23 @@ import './styles/animations.css';
 import './styles/atlas-app.css';
 
 const App: React.FC = () => (
-  <Routes>
-    <Route path="/" element={<Landing />} />
-    <Route path="/careers" element={<Careers />} />
-    <Route path="/help" element={<Help />} />
-    <Route path="/privacy" element={<Legal key="privacy" kind="privacy" />} />
-    <Route path="/terms" element={<Legal key="terms" kind="terms" />} />
-    <Route path="/*" element={<AppShell />} />
-  </Routes>
+  <AuthProvider>
+    <Routes>
+      <Route path="/" element={<Landing />} />
+      <Route path="/careers" element={<Careers />} />
+      <Route path="/help" element={<Help />} />
+      <Route path="/privacy" element={<Legal key="privacy" kind="privacy" />} />
+      <Route path="/terms" element={<Legal key="terms" kind="terms" />} />
+      <Route path="/login" element={<AuthPage mode="login" />} />
+      <Route path="/signup" element={<AuthPage mode="signup" />} />
+      <Route path="/*" element={<AppShell />} />
+    </Routes>
+  </AuthProvider>
 );
+
+// Simulated pages are sent to the tracker unless the demo is enabled.
+const DemoOnly: React.FC<{ children: React.ReactElement }> = ({ children }) =>
+  SHOW_UI_DEMO ? children : <Navigate to="/tracker" replace />;
 
 const AppShell: React.FC = () => {
   const [mobileOpen, setMobileOpen] = React.useState(false);
@@ -50,18 +65,23 @@ const AppShell: React.FC = () => {
               <AppTopBar onMenu={() => setMobileOpen(true)} />
               <main className="ax-content">
                 <Routes>
-                  <Route path="/dashboard" element={<Dashboard />} />
-                  <Route path="/portfolio" element={<Portfolio />} />
-                  <Route path="/withdraw" element={<Withdraw />} />
-                  <Route path="/markets" element={<Dashboard />} />
-                  <Route path="/profile" element={<Profile />} />
-                  <Route path="/settings" element={<Profile tab="preferences" />} />
-                  <Route path="/security" element={<Profile tab="security" />} />
-                  <Route path="/trade" element={<Trade />} />
-                  <Route path="/notifications" element={<Notifications />} />
-                  <Route path="/exchange" element={<Exchange />} />
-                  <Route path="/info" element={<Dashboard />} />
-                  <Route path="*" element={<Dashboard />} />
+                  <Route path="/tracker" element={<Tracker />} />
+                  <Route path="/home" element={<Home />} />
+                  <Route path="/tools" element={<Navigate to="/home" replace />} />
+                  <Route path="/tools/:toolId" element={<ToolPage />} />
+                  <Route path="/markets" element={<Markets />} />
+                  <Route path="/demo" element={<DemoOnly><Dashboard /></DemoOnly>} />
+                  <Route path="/dashboard" element={<DemoOnly><Dashboard /></DemoOnly>} />
+                  <Route path="/portfolio" element={<DemoOnly><Portfolio /></DemoOnly>} />
+                  <Route path="/withdraw" element={<DemoOnly><Withdraw /></DemoOnly>} />
+                  <Route path="/profile" element={<DemoOnly><Profile /></DemoOnly>} />
+                  <Route path="/settings" element={<DemoOnly><Profile tab="preferences" /></DemoOnly>} />
+                  <Route path="/security" element={<DemoOnly><Profile tab="security" /></DemoOnly>} />
+                  <Route path="/trade" element={<DemoOnly><Trade /></DemoOnly>} />
+                  <Route path="/notifications" element={<DemoOnly><Notifications /></DemoOnly>} />
+                  <Route path="/exchange" element={<DemoOnly><Exchange /></DemoOnly>} />
+                  <Route path="/info" element={<DemoOnly><Dashboard /></DemoOnly>} />
+                  <Route path="*" element={<DemoOnly><Dashboard /></DemoOnly>} />
                 </Routes>
               </main>
             </div>

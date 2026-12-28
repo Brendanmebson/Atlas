@@ -10,7 +10,7 @@ type Prefs = {
 const DEFAULTS: Prefs = { currency: 'USD', language: 'English', theme: 'Light', push: true, email: true, priceMoves: true, weekly: false };
 
 const Preference: React.FC = () => {
-  const [prefs, setPrefs] = useLocalState<Prefs>('atlas-prefs', DEFAULTS);
+  const [prefs, setPrefs] = useLocalState<Prefs>('meridianfi-prefs', DEFAULTS);
   const set = <K extends keyof Prefs>(k: K, v: Prefs[K], msg?: string) => {
     setPrefs((p) => ({ ...p, [k]: v }));
     toast.success(msg ?? 'Preference saved');
@@ -19,7 +19,7 @@ const Preference: React.FC = () => {
   return (
     <div className="ax-stack">
       <section className="ax-card">
-        <div className="ax-card__head"><div><h2 className="ax-card__title">Display</h2><p className="ax-card__sub">How Atlas looks and reads</p></div></div>
+        <div className="ax-card__head"><div><h2 className="ax-card__title">Display</h2><p className="ax-card__sub">How Meridianfi looks and reads</p></div></div>
         <div className="ax-rows">
           <div className="ax-row"><div className="ax-row__ic"><FiDollarSign /></div><div className="ax-row__txt"><b>Display currency</b><small>Prices across the app use USD for now</small></div>
             <div className="ax-field" style={{ width: 140 }}><select aria-label="Display currency" value={prefs.currency} onChange={(e) => set('currency', e.target.value, `Currency set to ${e.target.value}`)}>{['USD', 'EUR', 'GBP', 'NGN', 'JPY'].map((c) => <option key={c}>{c}</option>)}</select></div>

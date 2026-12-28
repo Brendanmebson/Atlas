@@ -24,14 +24,14 @@ const PATH_FOR: Partial<Record<AccountTab, string>> = { preferences: '/settings'
 export type ProfileData = { name: string; email: string; phone: string; country: string; avatar: string };
 export const DEFAULT_PROFILE: ProfileData = {
   name: 'Jordan Taylor',
-  email: 'jordan@atlas.app',
+  email: 'jordan@meridianfi.app',
   phone: '+1 415 555 0142',
   country: 'United States',
   avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=240&q=80',
 };
 
 const PersonalInfo: React.FC = () => {
-  const [saved, setSaved] = useLocalState<ProfileData>('atlas-profile', DEFAULT_PROFILE);
+  const [saved, setSaved] = useLocalState<ProfileData>('meridianfi-profile', DEFAULT_PROFILE);
   const [form, setForm] = useState<ProfileData>(saved);
   const [errors, setErrors] = useState<Partial<Record<keyof ProfileData, string>>>({});
   const [copied, setCopied] = useState(false);
@@ -123,7 +123,7 @@ const Profile: React.FC<{ tab?: AccountTab }> = ({ tab: forced }) => {
 
   return (
     <div className="ax-page">
-      <PageHead eyebrow="Account" title="Make Atlas yours." />
+      <PageHead eyebrow="Account" title="Make Meridianfi yours." />
       <div className="ax-acct">
         <motion.nav className="ax-card ax-acct__nav" aria-label="Account sections" {...reveal(1)}>
           {TABS.map((t) => (

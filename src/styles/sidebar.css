@@ -1,0 +1,5 @@
+/* The sidebar now lists every tool, so it scrolls when the list is longer than the window. */
+.ax-side {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}

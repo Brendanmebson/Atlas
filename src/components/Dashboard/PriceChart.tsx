@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, Paper, Typography, Stack, Tooltip } from '@mui/material';
+import { Box, Paper, Typography } from '@mui/material';
 import {
   AreaChart,
   Area,

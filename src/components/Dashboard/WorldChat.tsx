@@ -16,10 +16,8 @@ import {
 import { 
   Send as SendIcon, 
   Search as SearchIcon,
-  FilterList as FilterIcon,
   KeyboardArrowDown as ExpandMoreIcon,
-  KeyboardArrowUp as ExpandLessIcon,
-  QuestionAnswer as ReplyIcon
+  KeyboardArrowUp as ExpandLessIcon
 } from '@mui/icons-material';
 
 interface ChatMessage {

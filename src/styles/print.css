@@ -1,0 +1,14 @@
+/* Print report: keep the figures and history, hide the app chrome and entry form. */
+@media print {
+  .ax-side,
+  .ax-top,
+  .ax-drawer,
+  .tracker-noprint {
+    display: none !important;
+  }
+  .ax-main,
+  .ax-content {
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+}

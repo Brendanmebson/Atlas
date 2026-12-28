@@ -77,7 +77,7 @@ const Transactions: React.FC = () => {
                   {transaction.type !== 'swap' && `${transaction.amount} ${transaction.crypto}`}
                 </Typography>
                 <Typography variant="caption" color="text.secondary">
-                  {transaction.type !== 'swap' && `$${(transaction.amount * transaction.price).toLocaleString()}`}
+                  {transaction.type !== 'swap' && `$${(transaction.amount * (transaction.price ?? 0)).toLocaleString()}`}
                 </Typography>
               </Box>
             </ListItem>

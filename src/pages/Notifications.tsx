@@ -35,8 +35,8 @@ const icon = (k: Kind) => (k === 'security' ? <FiShield /> : k === 'price' ? <Si
 
 const Notifications: React.FC = () => {
   const { coins } = useCrypto();
-  const [notes, setNotes] = useLocalState<Note[]>('atlas-notifications', NOTIFICATION_SEED);
-  const [alerts, setAlerts] = useLocalState<Alert[]>('atlas-price-alerts', []);
+  const [notes, setNotes] = useLocalState<Note[]>('meridianfi-notifications', NOTIFICATION_SEED);
+  const [alerts, setAlerts] = useLocalState<Alert[]>('meridianfi-price-alerts', []);
   const [filter, setFilter] = useState<Filter>('All');
   const [alertCoin, setAlertCoin] = useState('bitcoin');
   const [target, setTarget] = useState('');

@@ -12,8 +12,8 @@ const fmt = (n: number) =>
 const AppTopBar: React.FC<{ onMenu: () => void }> = ({ onMenu }) => {
   const navigate = useNavigate();
   const { searchCoins, refreshData, loading } = useCrypto();
-  const [profile] = useLocalState<ProfileData>('atlas-profile', DEFAULT_PROFILE);
-  const [notes] = useLocalState<{ read: boolean }[]>('atlas-notifications', NOTIFICATION_SEED);
+  const [profile] = useLocalState<ProfileData>('meridianfi-profile', DEFAULT_PROFILE);
+  const [notes] = useLocalState<{ read: boolean }[]>('meridianfi-notifications', NOTIFICATION_SEED);
   const hasUnread = notes.some((n) => !n.read);
   const [first, last = ''] = profile.name.split(' ');
   const [q, setQ] = useState('');

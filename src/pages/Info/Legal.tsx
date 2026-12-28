@@ -7,36 +7,45 @@ import InfoLayout from './InfoLayout';
 type Section = { id: string; title: string; body: React.ReactNode };
 type Doc = { title: string; heading: string; lead: string; updated: string; sections: Section[] };
 
+const REPO_URL = 'https://github.com/brendanmebson/Atlas';
+const UPDATED = 'December 10, 2026';
+
 const PRIVACY: Doc = {
   title: 'Privacy policy',
-  heading: 'Your data, handled with care.',
-  lead: 'What we collect, why we collect it, and the control you have over it.',
-  updated: 'November 1, 2026',
+  heading: 'Your data, and where it lives.',
+  lead: 'What the tracker stores on your device, what an account adds, and what you control.',
+  updated: UPDATED,
   sections: [
     { id: 'collect', title: 'What we collect', body: <>
-      <p>We collect the information you give us when you create an account, such as your name, email, phone number and the identity documents needed for verification.</p>
-      <p>When you use Atlas we also record activity needed to run the service:</p>
-      <ul><li>Orders, swaps, deposits and withdrawals</li><li>Device and sign-in information, used to keep your account secure</li><li>Settings and preferences you choose</li></ul>
+      <p>Accounts are optional. If you sign up, we collect the email address and password you choose, which are handled by Supabase Auth. We do not ask for your name.</p>
+      <p>The tracker stores the entries you add (coin, buy or sell, amount, price and date). Without an account, entries stay in your browser’s local storage on your device. With an account, your entries are also saved to your account so they sync across your devices.</p>
+      <p>When you buy Pro, we record the payment reference and the access expiry date against your account. We do not store your card or bank details.</p>
     </> },
-    { id: 'use', title: 'How we use it', body: <>
-      <p>We use your information to provide and secure the service, meet our legal obligations (for example anti-money-laundering checks), and improve Atlas.</p>
-      <p>We never sell your personal data. Marketing emails are opt-in and you can turn them off at any time in <Link to="/settings">Preferences</Link>.</p>
+    { id: 'prices', title: 'Price requests', body: <>
+      <p>To show prices, your browser requests market data from CoinGecko’s public API. Those requests contain only the coin and currency being asked for. Your entries are not sent with them.</p>
+    </> },
+    { id: 'hosting', title: 'Hosting and logs', body: <>
+      <p>The site and its server functions are run by a hosting provider, which may keep standard server logs such as IP address and browser type for security and reliability. Those logs are kept by the host and are not linked to your tracker entries.</p>
     </> },
     { id: 'share', title: 'Who we share it with', body: <>
-      <p>We share data only with providers that help us run Atlas (such as identity verification, cloud hosting and payment partners), under contracts that limit how they can use it, and with authorities when the law requires it.</p>
+      <p>We do not sell your data. The services Meridianfi relies on each handle part of it under their own privacy policies:</p>
+      <ul>
+        <li><strong>Supabase</strong> stores your account and, if you use sync, your tracker entries and Pro record.</li>
+        <li><strong>Paystack</strong> processes Pro payments. It handles your payment details, not Meridianfi.</li>
+        <li><strong>CoinGecko</strong> receives price requests, which contain only the coin and currency asked for.</li>
+      </ul>
     </> },
-    { id: 'security', title: 'How we protect it', body: <>
-      <p>Data is encrypted in transit and at rest. Access is limited to staff who need it and is logged. We run regular audits and a public bug bounty programme.</p>
-      <p>You can strengthen your own account with two-factor authentication and passkeys in <Link to="/security">Security</Link>.</p>
+    { id: 'storage', title: 'Cookies and storage', body: <>
+      <p>Meridianfi uses local storage to remember your entries, theme and any Pro payment that is still being confirmed. When you are signed in, your browser also keeps a session token so you stay logged in. Meridianfi does not set tracking cookies.</p>
     </> },
-    { id: 'rights', title: 'Your rights', body: <>
-      <p>Depending on where you live, you can ask to access, correct, export or delete your personal data. You can export your account data any time from <Link to="/profile?tab=other">Account → Other</Link>.</p>
+    { id: 'control', title: 'Your control', body: <>
+      <p>You can delete individual entries from the tracker’s history, and sign out at any time. Clearing this site’s data in your browser removes what is stored on that device, but not what is saved to your account. To delete your account, use Delete account on the Home page. This removes your account, the entries synced to it and your Pro access. Payment records are kept by Paystack under its own rules.</p>
     </> },
-    { id: 'retention', title: 'How long we keep it', body: <>
-      <p>We keep account and transaction records for as long as your account is open and for the period financial regulations require afterwards, typically five to seven years.</p>
+    { id: 'changes', title: 'Changes to this policy', body: <>
+      <p>If this policy changes, the date at the top changes with it.</p>
     </> },
     { id: 'contact', title: 'Contact us', body: <>
-      <p>Questions about this policy? Reach our privacy team through the <Link to="/help">Help center</Link>.</p>
+      <p>Questions about this policy? Open an issue on <a href={`${REPO_URL}/issues`} target="_blank" rel="noopener noreferrer">GitHub</a>.</p>
     </> },
   ],
 };
@@ -44,32 +53,40 @@ const PRIVACY: Doc = {
 const TERMS: Doc = {
   title: 'Terms of service',
   heading: 'The rules of the road.',
-  lead: 'The agreement between you and Atlas when you use our website and apps.',
-  updated: 'November 1, 2026',
+  lead: 'The terms for using the Meridianfi tracker and its website.',
+  updated: UPDATED,
   sections: [
-    { id: 'eligibility', title: 'Eligibility', body: <>
-      <p>You must be at least 18 years old and live in a country where Atlas is available. You agree to provide accurate information and keep it up to date.</p>
+    { id: 'scope', title: 'What Meridianfi is', body: <>
+      <p>Meridianfi is a portfolio tracker and market information tool. It does not buy, sell or move digital assets, and it is not a broker, exchange or wallet.</p>
     </> },
-    { id: 'account', title: 'Your account', body: <>
-      <p>You’re responsible for keeping your sign-in details safe and for activity on your account. Tell us straight away if you suspect unauthorised access.</p>
+    { id: 'entries', title: 'Your entries', body: <>
+      <p>You are responsible for the entries you make. Meridianfi calculates totals, averages and profit or loss from them, so wrong entries give wrong results.</p>
     </> },
-    { id: 'risk', title: 'Risks of digital assets', body: <>
-      <p>Digital asset prices can move sharply and you could lose some or all of the money you put in. Past performance doesn’t predict future results. Atlas doesn’t give investment advice.</p>
+    { id: 'prices', title: 'Prices', body: <>
+      <p>Prices come from third-party sources and can be delayed, incomplete or wrong. Do not rely on them alone for trading or tax decisions.</p>
     </> },
-    { id: 'trading', title: 'Orders and execution', body: <>
-      <p>Market orders execute at the best available price at the time. Limit orders execute only if the market reaches your price. Swaps may be cancelled if the price moves beyond your slippage tolerance.</p>
+    { id: 'pro', title: 'Pro access and payments', body: <>
+      <p>Pro is a one-year pass to the Pro tools, paid once through Paystack. Paystack handles your payment details, and Meridianfi does not see or store them.</p>
+      <p>Access starts when our server confirms with Paystack that the payment succeeded. It lasts for one year from that point and is linked to your account, so it works on any device while you are signed in. Pro access requires an account.</p>
     </> },
-    { id: 'fees', title: 'Fees', body: <>
-      <p>Fees depend on your plan and are shown before you confirm any transaction. Current plans and fees are listed on our <Link to="/#pricing">pricing</Link> section.</p>
+    { id: 'accounts', title: 'Accounts', body: <>
+      <p>You are responsible for keeping your password safe and for activity under your account. Tell us if you think someone else has access to it.</p>
+      <p>We may suspend an account that is used to attack the service or to break these terms.</p>
     </> },
-    { id: 'prohibited', title: 'Prohibited use', body: <>
-      <p>You may not use Atlas for unlawful activity, to evade sanctions, to manipulate markets, or to interfere with the service or other customers.</p>
+    { id: 'advice', title: 'No investment or tax advice', body: <>
+      <p>Meridianfi does not give investment, legal or tax advice. Digital asset prices can move sharply, and you can lose money.</p>
     </> },
-    { id: 'termination', title: 'Closing your account', body: <>
-      <p>You can close your account at any time from <Link to="/profile?tab=other">Account → Other</Link>. We may suspend accounts that breach these terms, with notice where the law allows.</p>
+    { id: 'warranty', title: 'No warranty', body: <>
+      <p>Meridianfi is provided as is, without warranties of any kind, to the extent the law allows.</p>
+    </> },
+    { id: 'liability', title: 'Limits of liability', body: <>
+      <p>To the extent the law allows, Meridianfi is not liable for losses from decisions based on its data.</p>
+    </> },
+    { id: 'use', title: 'Acceptable use', body: <>
+      <p>Do not use Meridianfi to attack the site or its users, to scrape it at a rate that harms the service, or for any unlawful purpose.</p>
     </> },
     { id: 'changes', title: 'Changes to these terms', body: <>
-      <p>We’ll tell you about material changes at least 30 days before they take effect. Continuing to use Atlas after that means you accept the updated terms.</p>
+      <p>We may update these terms. The date at the top shows the latest version.</p>
     </> },
   ],
 };
@@ -111,7 +128,7 @@ const Legal: React.FC<{ kind: 'privacy' | 'terms' }> = ({ kind }) => {
             ))}
           </nav>
           <article className="lp-article">
-            <div className="lp-notice"><FiInfo /><span>This is sample policy text for the Atlas demo project. It hasn’t been reviewed by a lawyer and isn’t a binding agreement.</span></div>
+            <div className="lp-notice"><FiInfo /><span>This is not legal advice and has not been reviewed by a lawyer.</span></div>
             {doc.sections.map((s, i) => (
               <section key={s.id} id={s.id}>
                 <h2><small>{String(i + 1).padStart(2, '0')}</small>{s.title}</h2>

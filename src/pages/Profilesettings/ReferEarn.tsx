@@ -5,10 +5,10 @@ import { EmptyState, Ghosts, useLocalState } from '../../components/ui/kit';
 import { YieldIcon } from '../Landing/FeatureIcons';
 
 type Invite = { email: string; at: number };
-const CODE = 'ATLAS-JT48';
+const CODE = 'MFI-JT48';
 
 const ReferEarn: React.FC = () => {
-  const [invites, setInvites] = useLocalState<Invite[]>('atlas-invites', []);
+  const [invites, setInvites] = useLocalState<Invite[]>('meridianfi-invites', []);
   const [email, setEmail] = useState('');
   const [copied, setCopied] = useState(false);
   const link = `${window.location.origin}/?ref=${CODE}`;
@@ -22,7 +22,7 @@ const ReferEarn: React.FC = () => {
 
   const share = async () => {
     if (navigator.share) {
-      try { await navigator.share({ title: 'Join me on Atlas', text: `Use my code ${CODE} and we both get $25 in BTC.`, url: link }); } catch { /* cancelled */ }
+      try { await navigator.share({ title: 'Join me on Meridianfi', text: `Use my code ${CODE} and we both get $25 in BTC.`, url: link }); } catch { /* cancelled */ }
     } else copy(link);
   };
 

@@ -1,4 +1,4 @@
-/* ───────────── Atlas Landing ───────────── */
+/* ───────────── Meridianfi Landing ───────────── */
 .lp {
   --ink: #0d0d10;
   --ink-2: #3d3d45;
@@ -39,7 +39,9 @@
   white-space: nowrap;
 }
 .lp-btn:active { transform: scale(.97); }
-.lp-btn--dark { background: var(--ink); color: #fff; }
+.lp-btn--dark, .lp a.lp-btn--dark, .lp-article a.lp-btn--dark { background: var(--ink); color: #fff; }
+.lp a.lp-btn--light { color: var(--ink); }
+.lp a.lp-btn--outline:hover { color: #fff; }
 .lp-btn--dark:hover { background: #26262c; box-shadow: 0 10px 30px -10px rgba(0,0,0,.45); }
 .lp-btn--ghost { background: transparent; color: var(--ink); padding: 0 12px; }
 .lp-btn--ghost svg, .lp-btn--dark svg { transition: transform .2s ease; }
@@ -76,8 +78,6 @@
 .lp-pill-nav button:not(.is-active):hover > span:last-child { color: var(--accent); }
 .lp-pill-nav__bg { position: absolute; inset: 0; border-radius: 999px; background: var(--accent); will-change: transform; }
 .lp-nav__actions { display: flex; align-items: center; gap: 18px; }
-.lp-nav__login { font-size: 17px; font-weight: 500; padding: 8px 12px; }
-.lp-nav__login:hover { color: var(--accent); }
 .lp-burger { display: none; border: 1px solid var(--line); background: #fff; width: 46px; height: 46px; border-radius: 14px; align-items: center; justify-content: center; color: var(--ink); }
 
 .lp-drawer {
@@ -244,7 +244,7 @@
 .lp-toggle button.is-active > span:last-child { color: #fff; }
 .lp-toggle em { font-style: normal; font-size: 12px; background: #dcfce7; color: var(--green); padding: 2px 8px; border-radius: 999px; margin-left: 6px; }
 .lp-toggle__bg { position: absolute; inset: 0; border-radius: 999px; background: var(--ink); }
-.lp-plans { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; align-items: stretch; }
+.lp-plans { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; align-items: stretch; }
 .lp-plan { border-radius: var(--radius); border: 1px solid var(--line); padding: 36px; background: #fff; display: flex; flex-direction: column; }
 .lp-plan--featured { background: var(--ink); color: #fff; border-color: var(--ink); }
 .lp-plan__top { display: flex; justify-content: space-between; align-items: center; }
@@ -342,7 +342,6 @@
 /* ───── Responsive ───── */
 @media (max-width: 1180px) {
   .lp-pill-nav button { padding: 0 14px; font-size: 16px; }
-  .lp-nav__login { display: none; }
 }
 @media (max-width: 1024px) {
   .lp-hero__grid { grid-template-columns: 1fr; gap: 56px; }

@@ -45,7 +45,7 @@ export const useLocalState = <T,>(key: string, initial: T) => {
       if (localStorage.getItem(key) === raw) return;
       localStorage.setItem(key, raw);
     } catch { /* storage unavailable */ }
-    window.dispatchEvent(new CustomEvent('atlas-storage', { detail: { key, raw } }));
+    window.dispatchEvent(new CustomEvent('meridianfi-storage', { detail: { key, raw } }));
   }, [key, value]);
   // Keep every component using the same key in sync within the tab.
   useEffect(() => {
@@ -54,8 +54,8 @@ export const useLocalState = <T,>(key: string, initial: T) => {
       if (k !== key) return;
       setValue((cur) => (JSON.stringify(cur) === raw ? cur : (JSON.parse(raw) as T)));
     };
-    window.addEventListener('atlas-storage', onSync);
-    return () => window.removeEventListener('atlas-storage', onSync);
+    window.addEventListener('meridianfi-storage', onSync);
+    return () => window.removeEventListener('meridianfi-storage', onSync);
   }, [key]);
   return [value, set] as const;
 };

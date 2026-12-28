@@ -1,13 +1,12 @@
 import React, { useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { useTheme } from '../contexts/ThemeContext';
-import atlasDarkLogo from '../assets/atlas-dark.png';
-import atlasWhiteLogo from '../assets/atlas-white.png';
+import atlasDarkLogo from '../assets/meridianfi-dark.svg';
+import atlasWhiteLogo from '../assets/meridianfi-white.svg';
 import {
   AppBar,
   Toolbar,
   Typography,
-  IconButton,
   Menu,
   MenuItem,
   Box,
@@ -53,7 +52,7 @@ const Navbarsettings: React.FC = () => {
             <Box 
               component="img"
               src={isDark ? atlasWhiteLogo : atlasDarkLogo}
-              alt="Atlas Logo"
+              alt="Meridianfi Logo"
               sx={{ height: 32, width: 'auto' }}
             />
             <Typography
@@ -66,7 +65,7 @@ const Navbarsettings: React.FC = () => {
                 letterSpacing: '.1rem',
               }}
             >
-              ATLAS
+              MERIDIANFI
             </Typography>
           </Box>
 

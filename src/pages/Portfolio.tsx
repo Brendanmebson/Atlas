@@ -17,7 +17,7 @@ const Portfolio: React.FC = () => {
   const navigate = useNavigate();
   const { portfolio, totalValue, totalPnL, totalChange, transactions } = usePortfolio();
   const { loading } = useCrypto();
-  const [hidden, setHidden] = useLocalState('atlas-hide-balances-v2', false);
+  const [hidden, setHidden] = useLocalState('meridianfi-hide-balances-v2', false);
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'value', dir: -1 });
 

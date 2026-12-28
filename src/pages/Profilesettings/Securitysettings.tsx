@@ -7,7 +7,7 @@ import { Modal, Switch, useLocalState } from '../../components/ui/kit';
 type Device = { id: string; name: string; where: string; when: string; current?: boolean; mobile?: boolean };
 const DEVICES: Device[] = [
   { id: 'd1', name: 'Chrome on macOS', where: 'San Francisco, US', when: 'Active now', current: true },
-  { id: 'd2', name: 'Atlas for iPhone', where: 'San Francisco, US', when: '2 hours ago', mobile: true },
+  { id: 'd2', name: 'Meridianfi for iPhone', where: 'San Francisco, US', when: '2 hours ago', mobile: true },
   { id: 'd3', name: 'Safari on iPad', where: 'Oakland, US', when: '6 days ago', mobile: true },
 ];
 
@@ -23,10 +23,10 @@ const STRENGTH = ['Too weak', 'Weak', 'Okay', 'Strong', 'Excellent'];
 const STRENGTH_COLOR = ['#dc2626', '#dc2626', '#d99a06', '#16a34a', '#16a34a'];
 
 const Securitysettings: React.FC = () => {
-  const [twoFA, setTwoFA] = useLocalState('atlas-2fa', true);
-  const [passkey, setPasskey] = useLocalState('atlas-passkey', false);
-  const [allowList, setAllowList] = useLocalState('atlas-allowlist', true);
-  const [devices, setDevices] = useLocalState<Device[]>('atlas-devices', DEVICES);
+  const [twoFA, setTwoFA] = useLocalState('meridianfi-2fa', true);
+  const [passkey, setPasskey] = useLocalState('meridianfi-passkey', false);
+  const [allowList, setAllowList] = useLocalState('meridianfi-allowlist', true);
+  const [devices, setDevices] = useLocalState<Device[]>('meridianfi-devices', DEVICES);
   const [pwOpen, setPwOpen] = useState(false);
   const [pw, setPw] = useState({ current: '', next: '', confirm: '' });
   const [pwErr, setPwErr] = useState('');

@@ -1,47 +1,33 @@
 import React, { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import toast from 'react-hot-toast';
-import { FiArrowRight, FiCreditCard, FiPlus, FiSearch, FiShield, FiTrendingUp, FiUser } from 'react-icons/fi';
-import { LedgerRingIcon } from '../Landing/FeatureIcons';
+import { FiArrowRight, FiPieChart, FiPlus, FiSearch, FiShield, FiTrendingUp, FiUser } from 'react-icons/fi';
 import InfoLayout from './InfoLayout';
 
-type Cat = 'start' | 'account' | 'transfers' | 'trading' | 'fees';
-type Article = { cat: Cat; q: string; a: React.ReactNode; text: string };
+const REPO_URL = 'https://github.com/brendanmebson/Atlas';
+
+type Cat = 'start' | 'tracker' | 'data' | 'prices';
+type Article = { cat: Cat; q: string; a: string };
 
 const CATS: { id: Cat; label: string; icon: React.ReactNode; blurb: string }[] = [
-  { id: 'start', label: 'Getting started', icon: <FiUser />, blurb: 'Sign up and first steps' },
-  { id: 'account', label: 'Account & security', icon: <FiShield />, blurb: '2FA, passkeys, devices' },
-  { id: 'transfers', label: 'Deposits & withdrawals', icon: <FiCreditCard />, blurb: 'Moving money in and out' },
-  { id: 'trading', label: 'Trading', icon: <FiTrendingUp />, blurb: 'Orders, swaps and alerts' },
-  { id: 'fees', label: 'Fees & plans', icon: <LedgerRingIcon />, blurb: 'What things cost' },
+  { id: 'start', label: 'Getting started', icon: <FiUser />, blurb: 'Setup and first steps' },
+  { id: 'tracker', label: 'Using the tracker', icon: <FiPieChart />, blurb: 'Entries, holdings and gains' },
+  { id: 'data', label: 'Your data', icon: <FiShield />, blurb: 'Storage, backups and privacy' },
+  { id: 'prices', label: 'Prices', icon: <FiTrendingUp />, blurb: 'Where prices come from' },
 ];
 
-const art = (cat: Cat, q: string, text: string, a?: React.ReactNode): Article => ({ cat, q, text, a: a ?? text });
-
 const ARTICLES: Article[] = [
-  art('start', 'How do I create an Atlas account?', 'Tap Sign Up on the homepage, enter your email and choose a password or passkey. Verification takes a couple of minutes and is fully digital.'),
-  art('start', 'Which countries is Atlas available in?', 'Atlas serves customers in 40+ countries across Europe, North America, Africa and Asia-Pacific. Some features like staking vary by region.'),
-  art('start', 'How do I connect an external wallet?', 'Open Wallet and choose Deposit to get an address, or link MetaMask, Ledger, Phantom and most EVM or Solana addresses read-only to track them without moving funds.',
-    <>Open <Link to="/withdraw?tab=deposit">Deposit</Link> to get an address, or link MetaMask, Ledger, Phantom and most EVM or Solana addresses read-only to track them without moving funds.</>),
-  art('account', 'How do I turn on two-factor authentication?', 'Go to Account, then Security, and switch on Two-factor authentication. We recommend adding a passkey as well for phishing-resistant sign-in.',
-    <>Go to <Link to="/security">Account → Security</Link> and switch on Two-factor authentication. We recommend adding a passkey as well for phishing-resistant sign-in.</>),
-  art('account', 'I see a sign-in I don’t recognise. What should I do?', 'Open Security, sign out the unknown device, change your password and make sure two-factor authentication is on. Then contact support so we can review the activity.',
-    <>Open <Link to="/security">Security</Link>, sign out the unknown device, change your password and make sure two-factor authentication is on. Then contact support below so we can review the activity.</>),
-  art('account', 'How do I change my email or phone number?', 'Edit them in Account under Personal info and save. We’ll confirm the change by email.',
-    <>Edit them in <Link to="/profile">Account → Personal info</Link> and save. We’ll confirm the change by email.</>),
-  art('transfers', 'How long do withdrawals take?', 'Crypto withdrawals arrive in seconds to about 30 minutes depending on the network. Bank transfers usually land within one business day.'),
-  art('transfers', 'I sent funds on the wrong network. Can I get them back?', 'Sometimes. Contact support with the transaction hash. Recovery isn’t always possible, which is why Atlas shows the supported network next to every deposit address.'),
-  art('transfers', 'What is the withdrawal allow-list?', 'When it’s on, you can only withdraw to addresses you’ve approved, and new addresses are held for 24 hours before first use.'),
-  art('trading', 'What’s the difference between market and limit orders?', 'A market order fills straight away at the best available price. A limit order waits until the price reaches the level you set, and you can cancel it at any time.',
-    <>A market order fills straight away at the best available price. A limit order waits until the price reaches the level you set, and you can cancel it any time from <Link to="/trade">Trade</Link>.</>),
-  art('trading', 'How do price alerts work?', 'Create an alert in Notifications with a coin and a target price. We’ll notify you as soon as the live price crosses it.',
-    <>Create an alert in <Link to="/notifications">Notifications</Link> with a coin and a target price. We’ll notify you as soon as the live price crosses it.</>),
-  art('trading', 'What is slippage tolerance?', 'It’s how far the final price of a swap can move from the quote before the swap is cancelled. 0.5% suits most swaps; raise it for very volatile assets.'),
-  art('fees', 'How much does trading cost?', 'Explorer accounts pay 0.25% per trade, Navigator 0.10% and Cartographer 0.04%. There are no hidden spreads.',
-    <>Explorer accounts pay 0.25% per trade, Navigator 0.10% and Cartographer 0.04%. See <Link to="/#pricing">pricing</Link> for the full comparison.</>),
-  art('fees', 'Are deposits free?', 'Crypto deposits and bank transfers in are free. Card deposits carry a 1.5% processing fee.'),
-  art('fees', 'Can I cancel my plan?', 'Yes. Plans are monthly or yearly and you can downgrade to Explorer at any time from Settings.'),
+  { cat: 'start', q: 'Do I need an account?', a: 'No. The tracker and free tools work without one. Sign up if you want your entries synced across devices or Pro tools on any device.' },
+  { cat: 'start', q: 'How do I sign up or log in?', a: 'Use Sign up or Log in in the top bar on the website, or in the sidebar of the app. Sign-up sends a confirmation email, and you need to click the link before you can log in.' },
+  { cat: 'start', q: 'How do I add my first holding?', a: 'Open the Tracker, pick a coin, choose Buy, enter the amount and price, then press Add. The price fills in with the current market price, so change it to what you actually paid.' },
+  { cat: 'tracker', q: 'What do the summary numbers mean?', a: 'Total value is what your holdings are worth now. Cost basis is what you paid for what you still hold. Unrealized P&L is the difference between the two. Realized P&L is profit or loss locked in by sales.' },
+  { cat: 'tracker', q: 'How are sales handled?', a: 'Meridianfi uses average cost. A sale is measured against your average cost per coin, and you cannot sell more than you hold.' },
+  { cat: 'tracker', q: 'Can I edit an entry?', a: 'Not yet. You can delete an entry from the history and add a corrected one.' },
+  { cat: 'data', q: 'Where is my data stored?', a: 'Without an account, entries are kept in your browser’s local storage on this device. With an account, they are also saved to our database at Supabase.' },
+  { cat: 'data', q: 'Will my data follow me to another device?', a: 'Only if you are signed in. Log in on the other device and your entries sync to it. Without an account, another device or browser starts empty.' },
+  { cat: 'data', q: 'What happens if I clear my browser data?', a: 'Entries saved only in that browser are deleted. If you have an account, they are still there and sync back when you log in.' },
+  { cat: 'prices', q: 'Where do prices come from?', a: 'CoinGecko’s public market data. While the page is open, Meridianfi asks for new prices about once a minute.' },
+  { cat: 'prices', q: 'Why does my price differ from my exchange?', a: 'Prices are averages from CoinGecko and can lag behind the market. Your exchange shows its own price, which can be different.' },
+  { cat: 'prices', q: 'The page says prices are unavailable. What now?', a: 'CoinGecko may be rate-limited or offline. The tracker keeps your entries and retries about every minute. You can also press Retry on the warning.' },
 ];
 
 const highlight = (text: string, q: string) => {
@@ -55,39 +41,21 @@ const Help: React.FC = () => {
   const [q, setQ] = useState('');
   const [cat, setCat] = useState<Cat | null>(null);
   const [open, setOpen] = useState<string | null>(ARTICLES[0].q);
-  const [form, setForm] = useState({ email: '', topic: 'Account & security', message: '' });
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [busy, setBusy] = useState(false);
 
   const query = q.trim();
   const list = useMemo(() => ARTICLES.filter((a) =>
-    (!cat || a.cat === cat) && (!query || `${a.q} ${a.text}`.toLowerCase().includes(query.toLowerCase()))), [cat, query]);
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const next: Record<string, string> = {};
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(form.email)) next.email = 'Enter a valid email';
-    if (form.message.trim().length < 15) next.message = 'Tell us a bit more (15+ characters)';
-    setErrors(next);
-    if (Object.keys(next).length) return;
-    setBusy(true);
-    await new Promise((r) => setTimeout(r, 900));
-    setBusy(false);
-    const ticket = `ATL-${Math.floor(100000 + Math.random() * 900000)}`;
-    setForm({ email: '', topic: form.topic, message: '' });
-    toast.success(`Request ${ticket} received. We’ll reply by email.`);
-  };
+    (!cat || a.cat === cat) && (!query || `${a.q} ${a.a}`.toLowerCase().includes(query.toLowerCase()))), [cat, query]);
 
   return (
     <InfoLayout
       title="Help center"
       crumb="Help center"
       heading="How can we help?"
-      lead="Answers to the most common questions, and a real person when you need one."
+      lead="Answers about the tracker, your data and prices."
       meta={
         <div className="lp-search-big" style={{ marginTop: 4, width: '100%' }}>
           <FiSearch size={22} />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search for answers, e.g. withdrawal" aria-label="Search help articles" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search for answers, e.g. prices" aria-label="Search help articles" />
         </div>
       }
     >
@@ -118,14 +86,14 @@ const Help: React.FC = () => {
                   <AnimatePresence initial={false}>
                     {isOpen && (
                       <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.3 }} style={{ overflow: 'hidden' }}>
-                        <p className="lp-faq__a">{query ? highlight(a.text, query) : a.a}</p>
+                        <p className="lp-faq__a">{query ? highlight(a.a, query) : a.a}</p>
                       </motion.div>
                     )}
                   </AnimatePresence>
                 </div>
               );
             })}
-            {!list.length && <div className="lp-notice">No articles match that search. Try different words, or send us a message below.</div>}
+            {!list.length && <div className="lp-notice">No articles match that search. Try different words, or open an issue on GitHub.</div>}
           </div>
         </div>
       </section>
@@ -134,14 +102,11 @@ const Help: React.FC = () => {
         <div className="lp-container lp-help-cta">
           <div>
             <h2 className="lp-h2">Still stuck?</h2>
-            <p className="lp-sub">Send us a message and a real person will reply by email, usually within a few hours.</p>
+            <p className="lp-sub">Open an issue on GitHub. Describe what you tried and what happened, and the maintainer can look at it there.</p>
           </div>
-          <form className="ax-form" onSubmit={submit} noValidate style={{ background: '#fff', border: '1px solid var(--line)', borderRadius: 28, padding: 28 }}>
-            <div className={`ax-field ${errors.email ? 'has-error' : ''}`}><label htmlFor="h-email">Email</label><input id="h-email" type="email" autoComplete="email" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} />{errors.email && <span className="ax-field__err">{errors.email}</span>}</div>
-            <div className="ax-field"><label htmlFor="h-topic">Topic</label><select id="h-topic" value={form.topic} onChange={(e) => setForm((f) => ({ ...f, topic: e.target.value }))}>{CATS.map((c) => <option key={c.id}>{c.label}</option>)}</select></div>
-            <div className={`ax-field ${errors.message ? 'has-error' : ''}`}><label htmlFor="h-msg">Message</label><textarea id="h-msg" value={form.message} onChange={(e) => setForm((f) => ({ ...f, message: e.target.value }))} placeholder="What’s going on?" />{errors.message && <span className="ax-field__err">{errors.message}</span>}</div>
-            <button type="submit" className="ax-btn ax-btn--dark ax-btn--block" style={{ height: 52 }} disabled={busy}>{busy ? 'Sending…' : <>Send message <FiArrowRight className="ax-arrow" /></>}</button>
-          </form>
+          <a className="lp-btn lp-btn--dark" href={`${REPO_URL}/issues`} target="_blank" rel="noopener noreferrer" style={{ justifySelf: 'start' }}>
+            Open an issue on GitHub <FiArrowRight />
+          </a>
         </div>
       </section>
     </InfoLayout>

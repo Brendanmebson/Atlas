@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { MotionConfig, motion } from 'framer-motion';
 import { Toaster } from 'react-hot-toast';
 import { FiChevronRight } from 'react-icons/fi';
@@ -25,13 +25,12 @@ const DEFAULT_GHOSTS: React.CSSProperties[] = [
 ];
 
 const InfoLayout: React.FC<Props> = ({ title, crumb, heading, lead, meta, ghosts = DEFAULT_GHOSTS, children }) => {
-  const navigate = useNavigate();
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
     window.scrollTo(0, 0);
     const prev = document.title;
-    document.title = `${title} | Atlas`;
+    document.title = `${title} | Meridianfi`;
     const onScroll = () => setScrolled(window.scrollY > 12);
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => {
@@ -40,13 +39,11 @@ const InfoLayout: React.FC<Props> = ({ title, crumb, heading, lead, meta, ghosts
     };
   }, [title]);
 
-  const goApp = () => navigate('/dashboard');
-
   return (
     <MotionConfig reducedMotion="user">
       <div className="lp ax" style={{ background: '#fff' }}>
         <Toaster position="bottom-center" toastOptions={{ style: { borderRadius: 999, background: '#0d0d10', color: '#fff', fontFamily: 'Outfit, sans-serif' } }} />
-        <Nav active={null} scrolled={scrolled} onAuth={goApp} />
+        <Nav active={null} scrolled={scrolled} />
         <main>
           <section className="lp-ph">
             <div className="lp-ghosts" aria-hidden="true">
@@ -54,7 +51,7 @@ const InfoLayout: React.FC<Props> = ({ title, crumb, heading, lead, meta, ghosts
             </div>
             <div className="lp-container">
               <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}>
-                <div className="lp-ph__crumb"><Link to="/">Atlas</Link><FiChevronRight /><span>{crumb}</span></div>
+                <div className="lp-ph__crumb"><Link to="/">Meridianfi</Link><FiChevronRight /><span>{crumb}</span></div>
                 <h1>{heading}</h1>
                 {lead && <p>{lead}</p>}
                 {meta && <div className="lp-ph__meta">{meta}</div>}
@@ -63,7 +60,7 @@ const InfoLayout: React.FC<Props> = ({ title, crumb, heading, lead, meta, ghosts
           </section>
           {children}
         </main>
-        <Footer onAuth={goApp} />
+        <Footer />
       </div>
     </MotionConfig>
   );

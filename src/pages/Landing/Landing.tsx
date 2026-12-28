@@ -1,20 +1,25 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, MotionConfig, motion, useInView } from 'framer-motion';
-import toast, { Toaster } from 'react-hot-toast';
+import { Toaster } from 'react-hot-toast';
 import {
   FiArrowRight, FiArrowUp, FiArrowUpRight, FiBarChart2, FiCheck, FiCpu, FiDroplet, FiEye,
   FiGitBranch, FiGithub, FiKey, FiLinkedin, FiLock, FiMenu, FiPlus,
-  FiShield, FiStar, FiTwitter, FiUsers, FiX,
+  FiShield, FiTwitter, FiX,
 } from 'react-icons/fi';
 
 import { cryptoService } from '../../services/cryptoService';
 import { ChainMapIcon, LedgerRingIcon, SignalIcon, SmartRouteIcon, YieldIcon } from './FeatureIcons';
 import HowItWorksFlow from './HowItWorks';
-import atlasLogo from '../../assets/atlas-dark.png';
+import atlasLogo from '../../assets/meridianfi-dark.svg';
+import { TOOLS } from '../../tools/definitions';
+import { PRO_PRICE_LABEL } from '../../utils/pro';
 import './landing.css';
 
 /* ───────────── Data ───────────── */
+
+const REPO_URL = 'https://github.com/brendanmebson/Atlas';
+const ISSUES_URL = `${REPO_URL}/issues`;
 
 const img = (id: string, w = 900) =>
   `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=${w}&q=80`;
@@ -26,19 +31,15 @@ const IMAGES = {
   coin: img('1622630998477-20aa696ecb05', 700),
   phone: img('1621761191319-c6fb62004040'),
   laptop: img('1614028674026-a65e31bfd27c'),
-  chain: img('1639762681485-074b7f938ba0'),
   candles: img('1611974789855-9c2a0a7236a3'),
   coins: img('1604594849809-dfedbc827105'),
-  vr: img('1617802690992-15d93263d3a9'),
   bitcoin: img('1518546305927-5a555bb7020d'),
-  avatar1: img('1580489944761-15a19d654956', 120),
-  avatar2: img('1534528741775-53994a69daeb', 120),
-  avatar3: img('1512428559087-560fa5ceab42', 120),
 };
 
 const SECTIONS = [
   { id: 'home', label: 'Home' },
   { id: 'features', label: 'Features' },
+  { id: 'tools', label: 'Tools' },
   { id: 'markets', label: 'Markets' },
   { id: 'pricing', label: 'Pricing' },
   { id: 'security', label: 'Security' },
@@ -78,38 +79,39 @@ const FALLBACK_COINS: Coin[] = [
 }));
 
 const FEATURES = [
-  { title: 'One portfolio, every chain', body: 'Connect wallets and exchanges in seconds. Atlas maps balances across 40+ networks into one live net-worth view.', icon: <ChainMapIcon />, tone: 'var(--ink)', image: IMAGES.phone, span: 'c-7' },
-  { title: 'Instant execution', body: 'Smart order routing finds the best price across venues and settles in under a second.', icon: <SmartRouteIcon />, tone: 'var(--ink)', image: IMAGES.laptop, span: 'c-5' },
-  { title: 'Signals, not noise', body: 'AI-ranked market movers, sentiment and whale alerts delivered when they matter.', icon: <SignalIcon />, tone: '#fff', span: 'c-4', dark: true },
-  { title: 'Earn while you hold', body: 'Put idle assets to work with vetted staking and yield strategies, all reported in one place.', icon: <YieldIcon />, tone: 'var(--ink)', image: IMAGES.coins, span: 'c-4' },
-  { title: 'Deep analytics', body: 'Cost basis, P&L and tax-ready reports generated automatically.', icon: <LedgerRingIcon />, tone: '#fff', span: 'c-4', accent: true },
-];
-
-
-const PLANS = [
-  { name: 'Explorer', monthly: 0, yearly: 0, desc: 'Everything you need to start tracking and trading.', features: ['Portfolio tracking for 3 wallets', 'Real-time prices on 120+ assets', 'Standard 0.25% trading fee', 'Email support'] },
-  { name: 'Navigator', monthly: 14, yearly: 10, desc: 'For active traders who want an edge on every move.', tag: 'Most popular', features: ['Unlimited wallets & exchanges', 'AI signals & whale alerts', 'Reduced 0.10% trading fee', 'Tax-ready P&L reports', 'Priority 24/7 support'] },
-  { name: 'Cartographer', monthly: 49, yearly: 39, desc: 'For funds, teams and high-volume desks.', features: ['Multi-user team workspaces', 'API & webhook access', '0.04% trading fee', 'Dedicated account manager', 'Custom reporting'] },
+  { title: 'Every holding in one list', body: 'Log buys and sells for any coin. Meridianfi works out how much you hold, your average cost, and what it is worth now.', icon: <LedgerRingIcon />, tone: 'var(--ink)', image: IMAGES.phone, span: 'c-7' },
+  { title: 'Live prices', body: 'Prices refresh about once a minute from CoinGecko, so your totals stay current while the page is open.', icon: <SmartRouteIcon />, tone: 'var(--ink)', image: IMAGES.laptop, span: 'c-5' },
+  { title: 'Gains you can read', body: 'See the profit or loss on what you still hold, and the profit or loss you have locked in from sales.', icon: <SignalIcon />, tone: '#fff', span: 'c-4', dark: true, chips: ['Unrealized', 'Realized', '24h change'] },
+  { title: 'Top 100 coins', body: 'The market table shows the largest coins with price and 24h change. Log an entry for any of the top 100 to follow it.', icon: <YieldIcon />, tone: 'var(--ink)', image: IMAGES.coins, span: 'c-4' },
+  { title: 'Use it your way', body: 'Start without an account and your entries stay in this browser. Sign up to sync them across devices.', icon: <ChainMapIcon />, tone: '#fff', span: 'c-4', accent: true, big: 'Optional sign-up' },
 ];
 
 const SECURITY = [
-  { title: '95% cold storage', body: 'The majority of customer funds are held offline in geographically distributed vaults.', icon: <FiLock /> },
-  { title: 'Passkeys & 2FA', body: 'Phishing-resistant sign-in and withdrawal allow-lists keep your account yours.', icon: <FiKey /> },
-  { title: 'Proof of reserves', body: 'Independently audited, published monthly, verifiable on-chain by anyone.', icon: <FiEye /> },
+  { title: 'No custody', body: 'Meridianfi does not hold coins or move money. It only records the buys and sells you enter.', icon: <FiLock /> },
+  { title: 'No wallet keys', body: 'You never enter seed phrases or private keys. Tracking your holdings does not need them.', icon: <FiKey /> },
+  { title: 'Public price data only', body: 'Prices come from CoinGecko’s public API. Your holdings are not sent with those requests.', icon: <FiEye /> },
 ];
 
-const QUOTES = [
-  { text: 'Atlas finally put my wallets, exchange accounts and staking in one view. I check it more than my bank app.', name: 'Maya Okafor', role: 'Product Designer', avatar: IMAGES.avatar1 },
-  { text: 'Order routing is genuinely fast. I moved my whole desk over after a week of side-by-side testing.', name: 'Daniel Reyes', role: 'Quant Trader', avatar: IMAGES.avatar3 },
-  { text: 'The tax report alone saved me a weekend. Clean, accurate, and it just exports.', name: 'Lena Fischer', role: 'Founder, Northwind', avatar: IMAGES.avatar2 },
+const USE_CASES = [
+  { title: 'Long-term holders', body: 'Keep one running total across the coins you hold, with your average cost on each.' },
+  { title: 'Active traders', body: 'Log every buy and sell, and see realized profit as you go.' },
+  { title: 'Anyone with several wallets', body: 'One list for everything, instead of checking each account separately.' },
 ];
+
+const FREE_TOOLS = TOOLS.filter((t) => !t.paid);
+const PRO_TOOLS = TOOLS.filter((t) => t.paid);
+const TOOL_CATEGORIES = [...new Set(FREE_TOOLS.map((t) => t.category))].map((category) => ({
+  category,
+  names: FREE_TOOLS.filter((t) => t.category === category).map((t) => t.name),
+}));
 
 const FAQS = [
-  { q: 'Is Atlas available in my country?', a: 'Atlas currently serves customers in 40+ countries across Europe, North America, Africa and Asia-Pacific. Availability of specific features such as staking can vary by region.' },
-  { q: 'How are my funds protected?', a: 'We hold 95% of assets in cold storage, enforce passkeys or 2FA on every account, and publish an independently audited proof of reserves each month.' },
-  { q: 'Can I connect an external wallet?', a: 'Yes. Atlas supports read-only connections to MetaMask, Ledger, Phantom, Trust Wallet and most EVM and Solana addresses, so you can track without moving funds.' },
-  { q: 'What does it cost to trade?', a: 'Explorer accounts pay a flat 0.25% fee. Navigator lowers that to 0.10%, and Cartographer to 0.04%. There are no hidden spreads or deposit fees for bank transfers.' },
-  { q: 'Can I cancel my plan anytime?', a: 'Absolutely. Plans are month-to-month or yearly and you can downgrade to Explorer at any time from Settings.' },
+  { q: 'Is Meridianfi free?', a: `The tracker and ${FREE_TOOLS.length} calculators are free. ${PRO_TOOLS.length} advanced tools are Pro, a one-time payment for one year of access.` },
+  { q: 'Do I need an account?', a: 'No. The tracker works in your browser. Sign up to sync your entries across devices and to use Pro on any device.' },
+  { q: 'How do I get Pro?', a: 'Create an account, then open Home and pay once through Paystack. Access starts when the payment is confirmed and lasts one year.' },
+  { q: 'Can Meridianfi trade or move my coins?', a: 'No. Meridianfi records the buys and sells you enter. It does not place orders, connect to exchanges, or hold funds.' },
+  { q: 'What happens if I switch devices or clear my browser?', a: 'Without an account, entries stay in one browser and clearing site data deletes them. With an account, log in on the new device to get them back.' },
+  { q: 'Where do prices come from?', a: 'CoinGecko’s public API. Prices refresh about once a minute and can differ from the price on the exchange you use.' },
 ];
 
 /* ───────────── Helpers ───────────── */
@@ -121,8 +123,6 @@ const fmtUsd = (n: number) =>
 
 const fmtCompact = (n: number) =>
   `$${Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 }).format(n)}`;
-
-const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim());
 
 const reveal = {
   initial: { opacity: 0, y: 28 },
@@ -209,15 +209,27 @@ const useActiveSection = () => {
 
 export const PILL_SPRING = { type: 'spring', bounce: 0.18, duration: 0.55 } as const;
 
-const useScrolled = (offset = 12) => {
-  const [y, setY] = useState(0);
+/** Reports threshold crossings only, so scrolling re-renders the page twice at most instead of on every event. */
+const useScrolled = (offset = 12, topAt = 900) => {
+  const [state, setState] = useState({ scrolled: false, showTop: false });
   useEffect(() => {
-    const onScroll = () => setY(window.scrollY);
-    onScroll();
+    let raf = 0;
+    const read = () => {
+      raf = 0;
+      const y = window.scrollY;
+      const scrolled = y > offset;
+      const showTop = y > topAt;
+      setState((cur) => (cur.scrolled === scrolled && cur.showTop === showTop ? cur : { scrolled, showTop }));
+    };
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(read); };
+    read();
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
-  return { scrolled: y > offset, y };
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      cancelAnimationFrame(raf);
+    };
+  }, [offset, topAt]);
+  return state;
 };
 
 const useMarkets = () => {
@@ -288,7 +300,7 @@ const Ghosts: React.FC<{ boxes: GhostBox[] }> = ({ boxes }) => (
 );
 
 
-export const Nav: React.FC<{ active: SectionId | null; scrolled: boolean; onAuth: () => void; onPick?: (id: string) => void }> = ({ active, scrolled, onAuth, onPick }) => {
+export const Nav: React.FC<{ active: SectionId | null; scrolled: boolean; onPick?: (id: string) => void }> = ({ active, scrolled, onPick }) => {
   const [open, setOpen] = useState(false);
   const goSection = useSectionNav();
 
@@ -313,7 +325,7 @@ export const Nav: React.FC<{ active: SectionId | null; scrolled: boolean; onAuth
       <div className="lp-container lp-nav__inner">
         <a href="#home" className="lp-logo" onClick={(e) => { e.preventDefault(); go('home'); }}>
           <img src={atlasLogo} alt="" />
-          Atlas
+          Meridianfi
         </a>
 
         <nav className="lp-pill-nav" aria-label="Primary">
@@ -328,8 +340,8 @@ export const Nav: React.FC<{ active: SectionId | null; scrolled: boolean; onAuth
         </nav>
 
         <div className="lp-nav__actions">
-          <button className="lp-nav__login" style={{ background: 'none', border: 0 }} onClick={onAuth}>Log In</button>
-          <button className="lp-btn lp-btn--dark lp-btn--sm" onClick={onAuth}>Sign Up</button>
+          <Link className="lp-btn lp-btn--outline lp-btn--sm" to="/login">Log in</Link>
+          <Link className="lp-btn lp-btn--dark lp-btn--sm" to="/signup">Sign up</Link>
           <button className="lp-burger" aria-label="Open menu" aria-expanded={open} onClick={() => setOpen(true)}>
             <FiMenu size={20} />
           </button>
@@ -351,18 +363,18 @@ export const Nav: React.FC<{ active: SectionId | null; scrolled: boolean; onAuth
               onClick={(e) => e.stopPropagation()}
             >
               <div className="lp-drawer__head">
-                <span className="lp-logo" style={{ fontSize: 26 }}><img src={atlasLogo} alt="" style={{ width: 26, height: 26 }} />Atlas</span>
+                <span className="lp-logo" style={{ fontSize: 26 }}><img src={atlasLogo} alt="" style={{ width: 26, height: 26 }} />Meridianfi</span>
                 <button className="lp-burger" style={{ display: 'inline-flex' }} aria-label="Close menu" onClick={() => setOpen(false)}><FiX size={20} /></button>
+              </div>
+              <div className="lp-drawer__cta">
+                <Link className="lp-btn lp-btn--outline lp-btn--sm lp-btn--block" to="/login" onClick={() => setOpen(false)}>Log in</Link>
+                <Link className="lp-btn lp-btn--dark lp-btn--sm lp-btn--block" to="/signup" onClick={() => setOpen(false)}>Sign up</Link>
               </div>
               <div className="lp-drawer__links">
                 {SECTIONS.map((s) => (
                   <button key={s.id} className={active === s.id ? 'is-active' : ''} onClick={() => go(s.id)}>{s.label}</button>
                 ))}
                 <button onClick={() => go('contact')}>Contact</button>
-              </div>
-              <div className="lp-drawer__cta">
-                <button className="lp-btn lp-btn--outline lp-btn--sm lp-btn--block" onClick={onAuth}>Log In</button>
-                <button className="lp-btn lp-btn--dark lp-btn--sm lp-btn--block" onClick={onAuth}>Sign Up</button>
               </div>
             </motion.div>
           </motion.div>
@@ -415,7 +427,7 @@ const Collage: React.FC<{ topCoin?: Coin }> = ({ topCoin }) => {
       {/* stat card */}
       <motion.div className="lp-tile lp-statcard" style={{ left: '16.7%', top: '35.8%', width: '31.6%', height: '28.5%' }} {...pop(0.35)}>
         <div className="lp-statcard__top">
-          <span className="lp-statcard__num"><FiUsers />68K+</span>
+          <span className="lp-statcard__num"><FiBarChart2 />Live</span>
           <span className="lp-statcard__badge">
             {Math.abs(change).toFixed(1)}%{change >= 0 ? <FiArrowUpRight /> : <FiArrowUpRight style={{ transform: 'rotate(90deg)' }} />}
           </span>
@@ -442,26 +454,26 @@ const Collage: React.FC<{ topCoin?: Coin }> = ({ topCoin }) => {
   );
 };
 
-const Hero: React.FC<{ onAuth: () => void; topCoin?: Coin }> = ({ onAuth, topCoin }) => (
+const Hero: React.FC<{ topCoin?: Coin }> = ({ topCoin }) => (
   <section id="home" className="lp-hero">
     <div className="lp-container lp-hero__grid">
       <Collage topCoin={topCoin} />
       <div className="lp-hero__copy">
         <motion.h1 className="lp-hero__title" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}>
-          Navigate Digital Wealth With Precision.
+          Track your crypto. See where you stand.
         </motion.h1>
         <motion.p className="lp-hero__lead" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.15 }}>
-          Atlas brings every coin, wallet and exchange into one clear map, so you can track, trade and grow your assets with confidence.
+          Meridianfi is a free portfolio tracker with a set of crypto calculators. Log your buys and sells, see your gains and total value, and follow live prices. Use it without an account, or sign up to sync across devices.
         </motion.p>
         <motion.div className="lp-hero__cta" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.25 }}>
-          <button className="lp-btn lp-btn--dark" onClick={() => scrollToId('contact')}>Get In Touch <FiArrowRight /></button>
-          <button className="lp-btn lp-btn--ghost" onClick={onAuth}>Launch App <FiArrowRight /></button>
+          <Link className="lp-btn lp-btn--dark" to="/tracker">Open the tracker <FiArrowRight /></Link>
+          <button className="lp-btn lp-btn--ghost" onClick={() => scrollToId('markets')}>See live prices <FiArrowRight /></button>
         </motion.div>
         <div className="lp-stats">
           {[
-            { to: 120, suffix: '+', label: 'Assets Supported' },
-            { to: 40, suffix: '+', label: 'Countries Served' },
-            { to: 300, suffix: 'K+', label: 'Active Traders' },
+            { to: 100, suffix: '', label: 'Top coins priced' },
+            { to: 60, suffix: 's', label: 'Price refresh' },
+            { to: 0, suffix: '', label: 'Accounts needed' },
           ].map((s) => (
             <div key={s.label}>
               <div className="lp-stat__num"><CountUp to={s.to} suffix={s.suffix} /></div>
@@ -504,7 +516,7 @@ const Features: React.FC = () => (
         <div>
           <h2 className="lp-h2">Everything your portfolio needs, in one place.</h2>
         </div>
-        <p className="lp-sub">Built for people who want the full picture without ten open tabs. Fast, focused and designed to stay out of your way.</p>
+        <p className="lp-sub">A focused tool for keeping track of what you own. It shows the numbers that matter and stays out of your way.</p>
       </motion.div>
       <div className="lp-bento">
         {FEATURES.map((f, i) => (
@@ -520,10 +532,10 @@ const Features: React.FC = () => (
             {f.image && <div className="lp-card__media"><img src={f.image} alt="" loading="lazy" /></div>}
             {f.dark && (
               <div className="lp-chips">
-                {['Whale alerts', 'Sentiment', 'Breakouts', 'News'].map((c) => <span key={c}>{c}</span>)}
+                {f.chips.map((c) => <span key={c}>{c}</span>)}
               </div>
             )}
-            {f.accent && <div className="lp-big-num">1-click</div>}
+            {f.big && <div className="lp-big-num">{f.big}</div>}
           </motion.article>
         ))}
       </div>
@@ -531,9 +543,34 @@ const Features: React.FC = () => (
   </section>
 );
 
+const Tools: React.FC = () => (
+  <section id="tools" className="lp-section">
+    <div className="lp-container">
+      <motion.div className="lp-head" {...reveal}>
+        <div>
+          <h2 className="lp-h2">{FREE_TOOLS.length} free calculators, and {PRO_TOOLS.length} for Pro.</h2>
+        </div>
+        <p className="lp-sub">Calculators for the numbers around your coins: position size, break-even, staking yield, conversions and more. The free tools run in your browser. Pro tools are calculated on our server after you sign in.</p>
+      </motion.div>
+      <div className="lp-quotes">
+        {TOOL_CATEGORIES.map((c, i) => (
+          <motion.figure key={c.category} className="lp-quote" style={{ margin: 0 }} {...reveal} transition={{ ...reveal.transition, delay: i * 0.06 }}>
+            <h4>{c.category}</h4>
+            <p>{c.names.join(', ')}</p>
+          </motion.figure>
+        ))}
+        <motion.figure className="lp-quote" style={{ margin: 0 }} {...reveal} transition={{ ...reveal.transition, delay: TOOL_CATEGORIES.length * 0.06 }}>
+          <h4>Pro</h4>
+          <p>{PRO_TOOLS.map((t) => t.name).join(', ')}</p>
+        </motion.figure>
+      </div>
+    </div>
+  </section>
+);
+
 type MarketTab = 'top' | 'gainers' | 'losers';
 
-const Markets: React.FC<{ coins: Coin[]; loading: boolean; live: boolean; onTrade: () => void }> = ({ coins, loading, live, onTrade }) => {
+const Markets: React.FC<{ coins: Coin[]; loading: boolean; live: boolean }> = ({ coins, loading, live }) => {
   const [tab, setTab] = useState<MarketTab>('top');
   const rows = useMemo(() => {
     const list = [...coins];
@@ -548,9 +585,9 @@ const Markets: React.FC<{ coins: Coin[]; loading: boolean; live: boolean; onTrad
       <div className="lp-container">
         <motion.div className="lp-head" {...reveal}>
           <div>
-            <h2 className="lp-h2">Live prices, zero guesswork.</h2>
+            <h2 className="lp-h2">Top coins, updated every minute.</h2>
           </div>
-          <p className="lp-sub">Real-time data on the assets that matter, refreshed every minute and ready to trade the moment you sign in.</p>
+          <p className="lp-sub">Prices come from CoinGecko’s public API. Log a buy or sell for any of these in the tracker to follow it.</p>
         </motion.div>
 
         <motion.div className="lp-markets" {...reveal}>
@@ -560,7 +597,7 @@ const Markets: React.FC<{ coins: Coin[]; loading: boolean; live: boolean; onTrad
                 <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'is-active' : ''} onClick={() => setTab(k)}>{l}</button>
               ))}
             </div>
-            <span className="lp-live">{live ? 'Live data' : 'Sample data'}</span>
+            <span className="lp-live">{live ? 'Live data' : 'Offline sample'}</span>
           </div>
           <div style={{ overflowX: 'auto' }}>
             <table className="lp-table">
@@ -587,7 +624,7 @@ const Markets: React.FC<{ coins: Coin[]; loading: boolean; live: boolean; onTrad
                       <td>{fmtCompact(c.market_cap)}</td>
                       <td>{fmtCompact(c.total_volume)}</td>
                       <td style={{ textAlign: 'right' }}>
-                        <button className="lp-trade-link" style={{ background: 'none' }} onClick={onTrade}>Trade <FiArrowUpRight /></button>
+                        <Link className="lp-trade-link" to="/tracker">Track <FiArrowUpRight /></Link>
                       </td>
                     </tr>
                   ))}
@@ -604,8 +641,8 @@ const HowItWorks: React.FC = () => (
   <section className="lp-section lp-section--dark">
     <div className="lp-container">
       <motion.div className="lp-head" {...reveal}>
-        <h2 className="lp-h2">Three steps to your whole crypto map.</h2>
-        <p className="lp-sub">Most people go from sign-up to their first trade in under five minutes. Here’s what that looks like.</p>
+        <h2 className="lp-h2">How the tracker works.</h2>
+        <p className="lp-sub">Add a buy or sell and the totals update. Nothing is sent to a server.</p>
       </motion.div>
       <motion.div {...reveal}>
         <HowItWorksFlow />
@@ -614,58 +651,55 @@ const HowItWorks: React.FC = () => (
   </section>
 );
 
-const Pricing: React.FC<{ onAuth: () => void }> = ({ onAuth }) => {
-  const [yearly, setYearly] = useState(true);
-  return (
-    <section id="pricing" className="lp-section">
-      <Ghosts boxes={[{ right: '30%', top: 70, w: 72, h: 72 }, { right: '22%', top: 130, w: 120, h: 80, fill: true }, { left: '1%', bottom: 40, w: 150, h: 90 }, { left: '12%', bottom: 10, w: 56, h: 56 }]} />
-      <div className="lp-container">
-        <motion.div className="lp-head" {...reveal}>
-          <div>
-            <h2 className="lp-h2">Simple plans that scale with you.</h2>
-          </div>
-          <div className="lp-toggle" role="group" aria-label="Billing period">
-            {[false, true].map((y) => (
-              <button key={String(y)} className={yearly === y ? 'is-active' : ''} onClick={() => setYearly(y)} aria-pressed={yearly === y}>
-                {yearly === y && <motion.span layoutId="bill-pill" className="lp-toggle__bg" transition={PILL_SPRING} />}
-                <span>{y ? 'Yearly' : 'Monthly'}{y && <em>-25%</em>}</span>
-              </button>
-            ))}
-          </div>
-        </motion.div>
-        <div className="lp-plans">
-          {PLANS.map((p, i) => {
-            const price = yearly ? p.yearly : p.monthly;
-            const featured = Boolean(p.tag);
-            return (
-              <motion.div key={p.name} className={`lp-plan ${featured ? 'lp-plan--featured' : ''}`} {...reveal} transition={{ ...reveal.transition, delay: i * 0.08 }}>
-                <div className="lp-plan__top">
-                  <span className="lp-plan__name">{p.name}</span>
-                  {p.tag && <span className="lp-plan__tag">{p.tag}</span>}
-                </div>
-                <div className="lp-plan__price">
-                  <AnimatePresence mode="popLayout" initial={false}>
-                    <motion.span key={price} initial={{ y: -16, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 16, opacity: 0 }} transition={{ duration: 0.25 }}>
-                      ${price}
-                    </motion.span>
-                  </AnimatePresence>
-                  <small>/ month{price > 0 && yearly ? ', billed yearly' : ''}</small>
-                </div>
-                <p className="lp-plan__desc">{p.desc}</p>
-                <button className={`lp-btn lp-btn--block ${featured ? 'lp-btn--light' : 'lp-btn--dark'}`} onClick={onAuth}>
-                  {price === 0 ? 'Start for free' : `Choose ${p.name}`} <FiArrowRight />
-                </button>
-                <ul>
-                  {p.features.map((f) => <li key={f}><FiCheck />{f}</li>)}
-                </ul>
-              </motion.div>
-            );
-          })}
+const Pricing: React.FC = () => (
+  <section id="pricing" className="lp-section">
+    <Ghosts boxes={[{ right: '30%', top: 70, w: 72, h: 72 }, { right: '22%', top: 130, w: 120, h: 80, fill: true }, { left: '1%', bottom: 40, w: 150, h: 90 }, { left: '12%', bottom: 10, w: 56, h: 56 }]} />
+    <div className="lp-container">
+      <motion.div className="lp-head" {...reveal}>
+        <div>
+          <h2 className="lp-h2">Free tracker, Pro tools.</h2>
         </div>
+        <p className="lp-sub">The tracker and the free calculators cost nothing. Sign up to sync your tracker across devices. Pro is a one-time payment that unlocks the advanced tools for a year.</p>
+      </motion.div>
+      <div className="lp-plans">
+        <motion.div className="lp-plan" {...reveal}>
+          <div className="lp-plan__top">
+            <span className="lp-plan__name">Tracker</span>
+            <span className="lp-plan__tag">Free</span>
+          </div>
+          <div className="lp-plan__price">
+            <span>$0</span>
+            <small>/ free</small>
+          </div>
+          <p className="lp-plan__desc">Holdings, live prices, gains and history, saved in your browser or synced to your account.</p>
+          <Link className="lp-btn lp-btn--block lp-btn--dark" to="/tracker">Open the tracker <FiArrowRight /></Link>
+          <ul>
+            {['Track as many coins and entries as you need', 'Live prices, refreshed about every minute', 'Unrealized and realized profit or loss', 'Entry history, with delete', 'Works without an account; sign up to sync'].map((f) => (
+              <li key={f}><FiCheck />{f}</li>
+            ))}
+          </ul>
+        </motion.div>
+        <motion.div className="lp-plan lp-plan--featured" {...reveal} transition={{ ...reveal.transition, delay: 0.08 }}>
+          <div className="lp-plan__top">
+            <span className="lp-plan__name">Pro</span>
+            <span className="lp-plan__tag">One year</span>
+          </div>
+          <div className="lp-plan__price">
+            <span>{PRO_PRICE_LABEL}</span>
+            <small>once</small>
+          </div>
+          <p className="lp-plan__desc">Seven in-depth tools with charts and tables: tax-lot optimizer, liquidity pool simulator, scenario planner, rebalancer, long-term planner, exchange cost comparison and a DCA risk simulator. Needs an account.</p>
+          <Link className="lp-btn lp-btn--block lp-btn--light" to="/home">Get Pro on Home <FiArrowRight /></Link>
+          <ul>
+            {[...PRO_TOOLS.map((t) => t.name), 'Works on any device while signed in'].map((f) => (
+              <li key={f}><FiCheck />{f}</li>
+            ))}
+          </ul>
+        </motion.div>
       </div>
-    </section>
-  );
-};
+    </div>
+  </section>
+);
 
 const Security: React.FC = () => (
   <section id="security" className="lp-section lp-section--soft">
@@ -675,12 +709,12 @@ const Security: React.FC = () => (
         <img src={IMAGES.bitcoin} alt="A Bitcoin coin in front of a trading screen" loading="lazy" />
         <div className="lp-sec__badge">
           <div><FiShield size={30} /></div>
-          <div><b>SOC 2 Type II certified</b><span>Audited annually by an independent firm</span></div>
+          <div><b>Local or synced</b><span>Without an account, entries live only in this browser</span></div>
         </div>
       </motion.div>
       <motion.div {...reveal}>
-        <h2 className="lp-h2">Your assets, protected at every layer.</h2>
-        <p className="lp-sub">Security isn't a feature we bolted on. It's how Atlas is built, from cold storage to the way you sign in.</p>
+        <h2 className="lp-h2">Your data, and where it lives.</h2>
+        <p className="lp-sub">Without an account, entries stay in your browser. With one, they are saved to our database at Supabase so you can sync them. Meridianfi never holds coins, never asks for wallet keys, and does not connect to exchanges.</p>
         <div className="lp-sec__list">
           {SECURITY.map((s) => (
             <div key={s.title} className="lp-sec__item">
@@ -694,24 +728,20 @@ const Security: React.FC = () => (
   </section>
 );
 
-const Testimonials: React.FC = () => (
+const WhoItsFor: React.FC = () => (
   <section className="lp-section">
     <Ghosts boxes={[{ right: '5%', top: 110, w: 150, h: 100, fill: true }, { right: '16%', top: 70, w: 60, h: 60 }, { right: '2%', top: 60, w: 44, h: 44 }]} />
     <div className="lp-container">
       <motion.div className="lp-head" {...reveal}>
         <div>
-          <h2 className="lp-h2">People who switched don't look back.</h2>
+          <h2 className="lp-h2">Who it’s for.</h2>
         </div>
       </motion.div>
       <div className="lp-quotes">
-        {QUOTES.map((q, i) => (
-          <motion.figure key={q.name} className="lp-quote" style={{ margin: 0 }} {...reveal} transition={{ ...reveal.transition, delay: i * 0.08 }}>
-            <div className="lp-stars" aria-label="5 out of 5 stars">{Array.from({ length: 5 }).map((_, k) => <FiStar key={k} fill="currentColor" />)}</div>
-            <p>"{q.text}"</p>
-            <footer>
-              <img src={q.avatar} alt="" loading="lazy" />
-              <div><b>{q.name}</b><span>{q.role}</span></div>
-            </footer>
+        {USE_CASES.map((u, i) => (
+          <motion.figure key={u.title} className="lp-quote" style={{ margin: 0 }} {...reveal} transition={{ ...reveal.transition, delay: i * 0.08 }}>
+            <h4>{u.title}</h4>
+            <p>{u.body}</p>
           </motion.figure>
         ))}
       </div>
@@ -727,8 +757,8 @@ const Faq: React.FC = () => {
       <div className="lp-container lp-faq">
         <motion.div {...reveal}>
           <h2 className="lp-h2">Questions, answered.</h2>
-          <p className="lp-sub">Can't find what you're looking for? Our team replies within a few hours.</p>
-          <button className="lp-btn lp-btn--dark" style={{ marginTop: 32 }} onClick={() => scrollToId('contact')}>Contact support <FiArrowRight /></button>
+          <p className="lp-sub">Something not covered here? Ask on GitHub.</p>
+          <a className="lp-btn lp-btn--dark" style={{ marginTop: 32 }} href={ISSUES_URL} target="_blank" rel="noopener noreferrer">Ask on GitHub <FiArrowRight /></a>
         </motion.div>
         <div className="lp-faq__list">
           {FAQS.map((f, i) => {
@@ -754,102 +784,33 @@ const Faq: React.FC = () => {
   );
 };
 
-type ContactForm = { name: string; email: string; topic: string; message: string };
+const Contact: React.FC = () => (
+  <section id="contact" className="lp-section" style={{ paddingBottom: 40 }}>
+    <Ghosts boxes={[{ left: '1%', top: 40, w: 90, h: 90 }, { right: '2%', bottom: 0, w: 120, h: 80 }]} />
+    <div className="lp-container">
+      <motion.div className="lp-cta" {...reveal}>
+        <div style={{ position: 'relative', zIndex: 1 }}>
+          <h2 className="lp-h2">Questions, bugs or ideas?</h2>
+          <p className="lp-sub">The fastest way to reach us is a GitHub issue. Describe what you tried and what happened.</p>
+          <a className="lp-btn lp-btn--light" style={{ marginTop: 24 }} href={ISSUES_URL} target="_blank" rel="noopener noreferrer">Open an issue on GitHub <FiArrowRight /></a>
+        </div>
+      </motion.div>
+    </div>
+  </section>
+);
 
-const Contact: React.FC = () => {
-  const [form, setForm] = useState<ContactForm>({ name: '', email: '', topic: 'General', message: '' });
-  const [errors, setErrors] = useState<Partial<Record<keyof ContactForm, string>>>({});
-  const [sending, setSending] = useState(false);
-
-  const set = (k: keyof ContactForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
-    setForm((f) => ({ ...f, [k]: e.target.value }));
-    setErrors((er) => ({ ...er, [k]: undefined }));
-  };
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const next: typeof errors = {};
-    if (!form.name.trim()) next.name = 'Please enter your name';
-    if (!isEmail(form.email)) next.email = 'Please enter a valid email';
-    if (form.message.trim().length < 10) next.message = 'Tell us a little more (10+ characters)';
-    setErrors(next);
-    if (Object.keys(next).length) return;
-    setSending(true);
-    await new Promise((r) => setTimeout(r, 900));
-    setSending(false);
-    setForm({ name: '', email: '', topic: 'General', message: '' });
-    toast.success(`Thanks ${form.name.split(' ')[0]}! We'll be in touch shortly.`);
-  };
-
-  return (
-    <section id="contact" className="lp-section" style={{ paddingBottom: 40 }}>
-      <Ghosts boxes={[{ left: '1%', top: 40, w: 90, h: 90 }, { right: '2%', bottom: 0, w: 120, h: 80 }]} />
-      <div className="lp-container">
-        <motion.div className="lp-cta" {...reveal}>
-          <div style={{ position: 'relative', zIndex: 1 }}>
-            <h2 className="lp-h2">Let's map your next move.</h2>
-            <p className="lp-sub">Questions about Atlas, partnerships or institutional accounts? Send us a note and a real person will reply.</p>
-          </div>
-          <form className="lp-form" onSubmit={submit} noValidate>
-            <div className="lp-form__row">
-              <div className={`lp-field ${errors.name ? 'has-error' : ''}`}>
-                <label htmlFor="c-name">Name</label>
-                <input id="c-name" value={form.name} onChange={set('name')} placeholder="Ada Lovelace" autoComplete="name" />
-                {errors.name && <div className="lp-field__err">{errors.name}</div>}
-              </div>
-              <div className={`lp-field ${errors.email ? 'has-error' : ''}`}>
-                <label htmlFor="c-email">Email</label>
-                <input id="c-email" type="email" value={form.email} onChange={set('email')} placeholder="you@example.com" autoComplete="email" />
-                {errors.email && <div className="lp-field__err">{errors.email}</div>}
-              </div>
-            </div>
-            <div className="lp-field">
-              <label htmlFor="c-topic">Topic</label>
-              <select id="c-topic" value={form.topic} onChange={set('topic')}>
-                {['General', 'Support', 'Partnerships', 'Institutional'].map((t) => <option key={t}>{t}</option>)}
-              </select>
-            </div>
-            <div className={`lp-field ${errors.message ? 'has-error' : ''}`}>
-              <label htmlFor="c-msg">Message</label>
-              <textarea id="c-msg" value={form.message} onChange={set('message')} placeholder="How can we help?" />
-              {errors.message && <div className="lp-field__err">{errors.message}</div>}
-            </div>
-            <button type="submit" className="lp-btn lp-btn--light lp-btn--block" disabled={sending} style={{ opacity: sending ? 0.7 : 1 }}>
-              {sending ? 'Sending…' : <>Send message <FiArrowRight /></>}
-            </button>
-          </form>
-        </motion.div>
-      </div>
-    </section>
-  );
-};
-
-export const Footer: React.FC<{ onAuth: () => void }> = ({ onAuth }) => {
-  const [email, setEmail] = useState('');
+export const Footer: React.FC = () => {
   const goSection = useSectionNav();
   const shareUrl = encodeURIComponent(window.location.origin);
-  const shareText = encodeURIComponent('Atlas: every coin, wallet and exchange on one clear map.');
-  const subscribe = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!isEmail(email)) {
-      toast.error('Please enter a valid email address');
-      return;
-    }
-    setEmail('');
-    toast.success("You're on the list. Welcome aboard!");
-  };
+  const shareText = encodeURIComponent('Meridianfi: a free crypto portfolio tracker.');
 
   return (
     <footer className="lp-footer">
       <div className="lp-container">
         <div className="lp-footer__grid">
           <div>
-            <span className="lp-logo"><img src={atlasLogo} alt="" />Atlas</span>
-            <p className="lp-sub" style={{ fontSize: 17, marginTop: 16 }}>Market notes, product updates and the occasional alpha. Once a week, never spam.</p>
-            <form className="lp-news" onSubmit={subscribe}>
-              <input type="email" aria-label="Email address" placeholder="Your email" value={email} onChange={(e) => setEmail(e.target.value)} />
-              <button type="submit" className="lp-btn lp-btn--dark lp-btn--sm">Subscribe</button>
-            </form>
+            <span className="lp-logo"><img src={atlasLogo} alt="" />Meridianfi</span>
+            <p className="lp-sub" style={{ fontSize: 17, marginTop: 16 }}>A free crypto portfolio tracker. Use it without an account, or sign up to sync.</p>
           </div>
           <div>
             <h5>Product</h5>
@@ -860,18 +821,15 @@ export const Footer: React.FC<{ onAuth: () => void }> = ({ onAuth }) => {
           <div>
             <h5>App</h5>
             <ul>
-              <li><button onClick={onAuth}>Dashboard</button></li>
-              <li><Link to="/portfolio">Wallet</Link></li>
-              <li><Link to="/trade">Trade</Link></li>
-              <li><Link to="/exchange">Exchange</Link></li>
-              <li><Link to="/withdraw?tab=deposit">Deposit</Link></li>
+              <li><Link to="/tracker">Portfolio tracker</Link></li>
+              <li><Link to="/home">Home</Link></li>
             </ul>
           </div>
           <div>
             <h5>Company</h5>
             <ul>
-              <li><button onClick={() => goSection('contact')}>Contact</button></li>
-              <li><Link to="/careers">Careers</Link></li>
+              <li><button onClick={() => goSection('contact')}>Feedback</button></li>
+              <li><Link to="/careers">Contribute</Link></li>
               <li><Link to="/help">Help center</Link></li>
               <li><Link to="/privacy">Privacy</Link></li>
               <li><Link to="/terms">Terms</Link></li>
@@ -879,14 +837,14 @@ export const Footer: React.FC<{ onAuth: () => void }> = ({ onAuth }) => {
           </div>
         </div>
         <div className="lp-footer__bottom">
-          <span>© {new Date().getFullYear()} Atlas. All rights reserved.</span>
+          <span>© {new Date().getFullYear()} Meridianfi. All rights reserved.</span>
           <div className="lp-socials">
-            <a href={`https://x.com/intent/post?text=${shareText}&url=${shareUrl}`} target="_blank" rel="noopener noreferrer" aria-label="Share Atlas on X"><FiTwitter size={18} /></a>
-            <a href={`https://www.linkedin.com/sharing/share-offsite/?url=${shareUrl}`} target="_blank" rel="noopener noreferrer" aria-label="Share Atlas on LinkedIn"><FiLinkedin size={18} /></a>
-            <a href="https://github.com/brendanmebson/Atlas" target="_blank" rel="noopener noreferrer" aria-label="Atlas on GitHub"><FiGithub size={18} /></a>
+            <a href={`https://x.com/intent/post?text=${shareText}&url=${shareUrl}`} target="_blank" rel="noopener noreferrer" aria-label="Share Meridianfi on X"><FiTwitter size={18} /></a>
+            <a href={`https://www.linkedin.com/sharing/share-offsite/?url=${shareUrl}`} target="_blank" rel="noopener noreferrer" aria-label="Share Meridianfi on LinkedIn"><FiLinkedin size={18} /></a>
+            <a href={REPO_URL} target="_blank" rel="noopener noreferrer" aria-label="Meridianfi on GitHub"><FiGithub size={18} /></a>
           </div>
         </div>
-        <div className="lp-wordmark" aria-hidden="true">Atlas</div>
+        <div className="lp-wordmark" aria-hidden="true">Meridianfi</div>
       </div>
     </footer>
   );
@@ -895,16 +853,13 @@ export const Footer: React.FC<{ onAuth: () => void }> = ({ onAuth }) => {
 /* ───────────── Page ───────────── */
 
 const Landing: React.FC = () => {
-  const navigate = useNavigate();
   const [active, lockTo] = useActiveSection();
-  const { scrolled, y } = useScrolled();
+  const { scrolled, showTop } = useScrolled();
   const { coins, loading, live } = useMarkets();
-  const goApp = useCallback(() => navigate('/dashboard'), [navigate]);
-  const goTrade = useCallback(() => navigate('/trade'), [navigate]);
 
   useEffect(() => {
     const prev = document.title;
-    document.title = 'Atlas | Navigate Digital Wealth';
+    document.title = 'Meridianfi | Crypto Portfolio Tracker';
     const hash = window.location.hash.slice(1);
     const t = hash ? window.setTimeout(() => scrollToId(hash), 150) : undefined;
     return () => {
@@ -917,22 +872,23 @@ const Landing: React.FC = () => {
     <MotionConfig reducedMotion="user">
       <div className="lp">
         <Toaster position="bottom-center" toastOptions={{ style: { borderRadius: 999, background: '#0d0d10', color: '#fff', fontFamily: 'Outfit, sans-serif' } }} />
-        <Nav active={active} scrolled={scrolled} onAuth={goApp} onPick={lockTo} />
+        <Nav active={active} scrolled={scrolled} onPick={lockTo} />
         <main>
-          <Hero onAuth={goApp} topCoin={coins[0]} />
+          <Hero topCoin={coins[0]} />
           <Ticker coins={coins} />
           <Features />
-          <Markets coins={coins} loading={loading} live={live} onTrade={goTrade} />
+          <Tools />
+          <Markets coins={coins} loading={loading} live={live} />
           <HowItWorks />
-          <Pricing onAuth={goApp} />
+          <Pricing />
           <Security />
-          <Testimonials />
+          <WhoItsFor />
           <Faq />
           <Contact />
         </main>
-        <Footer onAuth={goApp} />
+        <Footer />
         <AnimatePresence>
-          {y > 900 && (
+          {showTop && (
             <motion.button className="lp-totop" aria-label="Back to top" onClick={() => scrollToId('home')} initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }}>
               <FiArrowUp size={20} />
             </motion.button>

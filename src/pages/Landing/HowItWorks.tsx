@@ -1,16 +1,16 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useInView } from 'framer-motion';
-import { FiArrowRight, FiCheck, FiKey, FiLink } from 'react-icons/fi';
-import atlasLogo from '../../assets/atlas-dark.png';
+import { FiCheck, FiPlus } from 'react-icons/fi';
+import atlasLogo from '../../assets/meridianfi-dark.svg';
 
 const STEP_MS = 6500;
 const BTC_ICON = 'https://coin-images.coingecko.com/coins/images/1/large/bitcoin.png';
 const SPRING = { type: 'spring', bounce: 0.22, duration: 0.6 } as const;
 
 const STEPS = [
-  { title: 'Create your account', body: 'Sign up with your email or a passkey. Identity checks happen in the app and usually clear in about two minutes.', meta: '~2 min' },
-  { title: 'Connect what you own', body: 'Link wallets and exchanges read-only, or deposit by bank transfer. Atlas pulls it all into one live balance.', meta: '~1 min' },
-  { title: 'Make your first move', body: 'Buy, swap or set a price alert from the same screen, with fees shown before you confirm.', meta: '~30 sec' },
+  { title: 'Log a buy or sell', body: 'Pick a coin, choose buy or sell, and enter the amount and price. The price fills in from the market.', meta: '~20 sec' },
+  { title: 'Totals update', body: 'Meridianfi recalculates your holdings, average cost and value. Prices refresh about once a minute.', meta: 'automatic' },
+  { title: 'Check your gains', body: 'See the profit or loss on what you hold, the profit you have locked in from sales, and every entry in your history.', meta: 'any time' },
 ];
 
 /* ───────────── Dynamic Island ───────────── */
@@ -56,7 +56,7 @@ const StatusBar: React.FC<{ hidden: boolean }> = ({ hidden }) => (
 );
 
 const Phone: React.FC<{ island: Island; children: React.ReactNode }> = ({ island, children }) => (
-  <div className="lp-phone" role="img" aria-label="Atlas app on an iPhone">
+  <div className="lp-phone" role="img" aria-label="Meridianfi portfolio tracker on a phone">
     <span className="lp-phone__btn lp-phone__btn--action" />
     <span className="lp-phone__btn lp-phone__btn--up" />
     <span className="lp-phone__btn lp-phone__btn--down" />
@@ -70,77 +70,72 @@ const Phone: React.FC<{ island: Island; children: React.ReactNode }> = ({ island
   </div>
 );
 
-/* ───────────── Screen 1: sign-up ───────────── */
+/* ───────────── Screen 1: log an entry ───────────── */
 
-const EMAIL = 'jordan@atlas.app';
+const AMOUNT = '0.50';
 
-const SignupScreen: React.FC<ScreenProps> = ({ setIsland }) => {
+const EntryScreen: React.FC<ScreenProps> = ({ setIsland }) => {
   const [typed, setTyped] = useState('');
-  const [pressed, setPressed] = useState(false);
-  const done = typed.length === EMAIL.length;
+  const [added, setAdded] = useState(false);
+  const done = typed.length === AMOUNT.length;
 
   useEffect(() => {
     let i = 0;
     const t = window.setInterval(() => {
       i += 1;
-      setTyped(EMAIL.slice(0, i));
-      if (i >= EMAIL.length) window.clearInterval(t);
-    }, 80);
+      setTyped(AMOUNT.slice(0, i));
+      if (i >= AMOUNT.length) window.clearInterval(t);
+    }, 220);
     return () => window.clearInterval(t);
   }, []);
 
   useEffect(() => {
     if (!done) return;
-    const a = window.setTimeout(() => setPressed(true), 600);
-    const b = window.setTimeout(() => setIsland({ icon: <FiCheck />, title: 'Identity verified', detail: 'You’re ready to go' }), 1300);
+    const a = window.setTimeout(() => setAdded(true), 600);
+    const b = window.setTimeout(() => setIsland({ icon: <FiCheck />, title: 'Entry saved', detail: 'Stored in this browser' }), 1300);
     return () => { window.clearTimeout(a); window.clearTimeout(b); };
   }, [done, setIsland]);
 
   return (
     <div className="lp-scr">
-      <div className="lp-scr__brand"><img src={atlasLogo} alt="" />Atlas</div>
-      <h4 className="lp-scr__h">Create your<br />account</h4>
-      <p className="lp-scr__p">Takes about two minutes.</p>
-      <label className="lp-scr__label">Email</label>
-      <div className="lp-scr__input">{typed}{!pressed && <span className="lp-caret" />}</div>
-      <motion.div className={`lp-scr__btn ${done ? 'is-ready' : ''}`} animate={pressed ? { scale: [1, 0.95, 1] } : {}} transition={{ duration: 0.3 }}>
-        {pressed ? <><FiCheck /> Verified</> : <><FiKey /> Continue with passkey</>}
+      <div className="lp-scr__brand"><img src={atlasLogo} alt="" />Meridianfi</div>
+      <h4 className="lp-scr__h">Log a<br />buy</h4>
+      <p className="lp-scr__p">Bitcoin (BTC)</p>
+      <label className="lp-scr__label">Amount</label>
+      <div className="lp-scr__input">{typed}{!added && <span className="lp-caret" />}</div>
+      <motion.div className={`lp-scr__btn ${done ? 'is-ready' : ''}`} animate={added ? { scale: [1, 0.95, 1] } : {}} transition={{ duration: 0.3 }}>
+        {added ? <><FiCheck /> Added</> : <><FiPlus /> Add entry</>}
       </motion.div>
-      <p className="lp-scr__muted">or use a password instead</p>
+      <p className="lp-scr__muted">Example entry</p>
     </div>
   );
 };
 
-/* ───────────── Screen 2: connect ───────────── */
+/* ───────────── Screen 2: holdings ───────────── */
 
-const SOURCES = [
-  { name: 'Hardware wallet', mono: 'HW', tone: '#f4c53d', ink: true, value: 21840 },
-  { name: 'Browser wallet', mono: 'BW', tone: '#6c63f6', value: 9612 },
-  { name: 'Exchange account', mono: 'EX', tone: '#2348e8', value: 6810 },
-  { name: 'Bank transfer', mono: '$', tone: '#0d0d10', value: 3254 },
+const HOLDINGS = [
+  { name: 'Bitcoin', mono: 'BTC', tone: '#f7931a', amount: '0.50 BTC', value: 32109 },
+  { name: 'Ethereum', mono: 'ETH', tone: '#627eea', amount: '3.2 ETH', value: 11588 },
 ];
 
-const ConnectScreen: React.FC<ScreenProps> = ({ setIsland }) => {
-  const [connected, setConnected] = useState(0);
+const HoldingsScreen: React.FC<ScreenProps> = ({ setIsland }) => {
+  const [shown, setShown] = useState(0);
   const [total, setTotal] = useState(0);
-  const totalRef = useRef(0);
-  const target = SOURCES.slice(0, connected).reduce((s, x) => s + x.value, 0);
+  const target = HOLDINGS.slice(0, shown).reduce((s, h) => s + h.value, 0);
 
   useEffect(() => {
-    const timers = SOURCES.map((_, i) => window.setTimeout(() => setConnected(i + 1), 600 + i * 850));
-    timers.push(window.setTimeout(() => setIsland({ icon: <FiLink />, title: '4 sources linked', detail: 'Net worth updated', tone: '#2348e8' }), 600 + SOURCES.length * 850 + 200));
+    const timers = HOLDINGS.map((_, i) => window.setTimeout(() => setShown(i + 1), 600 + i * 850));
+    timers.push(window.setTimeout(() => setIsland({ icon: <FiCheck />, title: 'Totals updated', detail: 'Example portfolio' }), 600 + HOLDINGS.length * 850 + 200));
     return () => timers.forEach(window.clearTimeout);
   }, [setIsland]);
 
   useEffect(() => {
     let raf = 0;
-    const from = totalRef.current;
     const start = performance.now();
+    const from = 0;
     const tick = (now: number) => {
       const p = Math.min(1, (now - start) / 650);
-      const v = Math.round(from + (target - from) * (1 - Math.pow(1 - p, 3)));
-      totalRef.current = v;
-      setTotal(v);
+      setTotal(Math.round(from + (target - from) * (1 - Math.pow(1 - p, 3))));
       if (p < 1) raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -149,17 +144,16 @@ const ConnectScreen: React.FC<ScreenProps> = ({ setIsland }) => {
 
   return (
     <div className="lp-scr">
-      <p className="lp-scr__p" style={{ marginTop: 6 }}>Net worth</p>
+      <p className="lp-scr__p" style={{ marginTop: 6 }}>Total value · example</p>
       <div className="lp-scr__big">${total.toLocaleString('en-US')}</div>
-      <div className="lp-scr__bar"><motion.span animate={{ width: `${(connected / SOURCES.length) * 100}%` }} transition={SPRING} /></div>
-      <div className="lp-scr__section">Sources · {connected}/{SOURCES.length}</div>
+      <div className="lp-scr__section">Holdings · {shown}/{HOLDINGS.length}</div>
       <div className="lp-scr__list">
-        {SOURCES.map((s, i) => {
-          const on = i < connected;
+        {HOLDINGS.map((h, i) => {
+          const on = i < shown;
           return (
-            <motion.div key={s.name} className={`lp-scr__row ${on ? 'is-on' : ''}`} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08 * i, duration: 0.35 }}>
-              <span className="lp-scr__mono" style={{ background: s.tone, color: s.ink ? '#0d0d10' : '#fff' }}>{s.mono}</span>
-              <span className="lp-scr__rowtxt"><b>{s.name}</b><small>{on ? `$${s.value.toLocaleString('en-US')}` : 'Connecting…'}</small></span>
+            <motion.div key={h.name} className={`lp-scr__row ${on ? 'is-on' : ''}`} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08 * i, duration: 0.35 }}>
+              <span className="lp-scr__mono" style={{ background: h.tone, color: '#fff' }}>{h.mono}</span>
+              <span className="lp-scr__rowtxt"><b>{h.name}</b><small>{on ? h.amount : 'Calculating…'}</small></span>
               <span className="lp-scr__state">{on ? <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} transition={SPRING}><FiCheck /></motion.span> : <i className="lp-spin lp-spin--dark" />}</span>
             </motion.div>
           );
@@ -169,15 +163,15 @@ const ConnectScreen: React.FC<ScreenProps> = ({ setIsland }) => {
   );
 };
 
-/* ───────────── Screen 3: trade ───────────── */
+/* ───────────── Screen 3: gains ───────────── */
 
 const CHART = 'M0 62 C 10 58, 16 66, 24 54 S 38 40, 46 46 S 60 30, 68 34 S 82 14, 90 18 S 98 8, 100 6';
 
-const TradeScreen: React.FC<ScreenProps> = ({ setIsland }) => {
-  const [bought, setBought] = useState(false);
+const GainsScreen: React.FC<ScreenProps> = ({ setIsland }) => {
+  const [shown, setShown] = useState(false);
   useEffect(() => {
-    const a = window.setTimeout(() => setBought(true), 2300);
-    const b = window.setTimeout(() => setIsland({ icon: <img src={BTC_ICON} alt="" />, title: 'Bought 0.00389 BTC', detail: '$250.00 · Order filled', tone: '#f7931a' }), 2700);
+    const a = window.setTimeout(() => setShown(true), 2300);
+    const b = window.setTimeout(() => setIsland({ icon: <FiCheck />, title: 'History updated', detail: 'Every entry is listed' }), 2700);
     return () => { window.clearTimeout(a); window.clearTimeout(b); };
   }, [setIsland]);
 
@@ -185,10 +179,10 @@ const TradeScreen: React.FC<ScreenProps> = ({ setIsland }) => {
     <div className="lp-scr">
       <div className="lp-scr__coin">
         <img src={BTC_ICON} alt="" />
-        <span><b>Bitcoin</b><small>BTC</small></span>
-        <span className="lp-mock__up">+2.84%</span>
+        <span><b>Unrealized P&amp;L</b><small>Example</small></span>
+        <span className="lp-mock__up">+4.1%</span>
       </div>
-      <div className="lp-scr__big">$64,218.40</div>
+      <div className="lp-scr__big">+$1,240.00</div>
       <svg viewBox="0 0 100 70" className="lp-scr__chart" preserveAspectRatio="none" aria-hidden="true">
         <defs>
           <linearGradient id="lp-phone-fill" x1="0" y1="0" x2="0" y2="1">
@@ -201,17 +195,16 @@ const TradeScreen: React.FC<ScreenProps> = ({ setIsland }) => {
           initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.2, ease: [0.22, 1, 0.36, 1] }} />
       </svg>
       <div className="lp-scr__ranges">{['1D', '1W', '1M', '1Y'].map((r) => <span key={r} className={r === '1W' ? 'is-on' : ''}>{r}</span>)}</div>
-      <div className="lp-scr__seg"><span className="is-on">Buy</span><span>Sell</span></div>
-      <div className="lp-scr__kv"><span>Amount</span><b>$250.00</b></div>
-      <div className="lp-scr__kv"><span>Fee</span><b>$0.25</b></div>
-      <motion.div className="lp-scr__btn is-ready" animate={bought ? { scale: [1, 0.95, 1] } : {}} transition={{ duration: 0.3 }}>
-        {bought ? <><FiCheck /> Order filled</> : <>Buy BTC <FiArrowRight /></>}
+      <div className="lp-scr__kv"><span>Realized P&amp;L</span><b>+$310.00</b></div>
+      <div className="lp-scr__kv"><span>Cost basis</span><b>$28,457.00</b></div>
+      <motion.div className="lp-scr__btn is-ready" animate={shown ? { scale: [1, 0.95, 1] } : {}} transition={{ duration: 0.3 }}>
+        {shown ? <><FiCheck /> Up to date</> : <>History</>}
       </motion.div>
     </div>
   );
 };
 
-const SCREENS = [SignupScreen, ConnectScreen, TradeScreen];
+const SCREENS = [EntryScreen, HoldingsScreen, GainsScreen];
 
 /* ───────────── Section ───────────── */
 
@@ -229,7 +222,7 @@ const HowItWorks: React.FC = () => {
 
   return (
     <div className="lp-how" ref={ref}>
-      <div className="lp-how__steps" role="tablist" aria-label="How Atlas works">
+      <div className="lp-how__steps" role="tablist" aria-label="How the tracker works">
         {STEPS.map((s, i) => {
           const on = i === active;
           return (

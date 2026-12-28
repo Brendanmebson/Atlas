@@ -1,0 +1,675 @@
+import { formatValue } from '../src/tools/format';
+import type { ChartPoint, Format, ToolCompute, ToolInputs, ToolResult, ToolRow, ToolTable } from '../src/tools/types';
+
+// Formulas for Pro tools. These run only on the server, so they never ship to the browser.
+
+const value = (inputs: ToolInputs, name: string): number => inputs[name] ?? Number.NaN;
+
+const finite = (...numbers: number[]): boolean => numbers.every(Number.isFinite);
+
+const positive = (...numbers: number[]): boolean => finite(...numbers) && numbers.every((n) => n > 0);
+
+const nonNegative = (...numbers: number[]): boolean => finite(...numbers) && numbers.every((n) => n >= 0);
+
+const toneOf = (amount: number): ToolRow['tone'] => (amount > 0 ? 'gain' : amount < 0 ? 'loss' : undefined);
+
+const row = (label: string, amount: number, format: Format, tone?: ToolRow['tone']): ToolRow => ({ label, value: amount, format, tone });
+
+const problem = (message: string): ToolResult => ({ rows: [], problem: message });
+
+const money = (amount: number): string => formatValue(amount, 'money');
+
+const share = (amount: number): string => formatValue(amount, 'share');
+
+const missing = 'Some fields are empty or not numbers. Fill in every field.';
+
+// ───────────────────────── Tax-lot optimizer ─────────────────────────
+
+interface Lot { label: string; qty: number; price: number; days: number }
+
+interface Piece { lot: string; qty: number; price: number; days: number }
+
+const takeInOrder = (lots: Lot[], sellQty: number): Piece[] => {
+  const pieces: Piece[] = [];
+  let left = sellQty;
+  lots.forEach((lot) => {
+    if (left <= 0) return;
+    const qty = Math.min(left, lot.qty);
+    pieces.push({ lot: lot.label, qty, price: lot.price, days: lot.days });
+    left -= qty;
+  });
+  return pieces;
+};
+
+const takeProportionally = (lots: Lot[], sellQty: number): Piece[] => {
+  const total = lots.reduce((sum, lot) => sum + lot.qty, 0);
+  const averagePrice = lots.reduce((sum, lot) => sum + lot.qty * lot.price, 0) / total;
+  return lots.map((lot) => ({ lot: lot.label, qty: (lot.qty / total) * sellQty, price: averagePrice, days: lot.days }));
+};
+
+const taxOn = (shortGain: number, longGain: number, shortRate: number, longRate: number): number => {
+  let s = shortGain;
+  let l = longGain;
+  // A loss in one bucket offsets a gain in the other.
+  if (s < 0 && l > 0) { l = Math.max(0, l + s); s = 0; }
+  else if (l < 0 && s > 0) { s = Math.max(0, s + l); l = 0; }
+  return Math.max(0, s) * (shortRate / 100) + Math.max(0, l) * (longRate / 100);
+};
+
+const taxLots: ToolCompute = (i) => {
+  const lotInputs = [1, 2, 3, 4].map((n) => ({
+    label: `Lot ${n}`, qty: value(i, `lot${n}Qty`), price: value(i, `lot${n}Price`), days: value(i, `lot${n}Days`),
+  }));
+  const sellQty = value(i, 'sellQty');
+  const sellPrice = value(i, 'sellPrice');
+  const shortRate = value(i, 'shortRate');
+  const longRate = value(i, 'longRate');
+  const longDays = value(i, 'longDays');
+  if (lotInputs.some((lot) => !nonNegative(lot.qty, lot.price, lot.days)) || !finite(sellQty, sellPrice, shortRate, longRate, longDays)) return problem(missing);
+
+  const lots = lotInputs.filter((lot) => lot.qty > 0);
+  if (lots.length === 0) return problem('Enter at least one lot with an amount above 0.');
+  if (lots.some((lot) => lot.price <= 0)) return problem('Every lot you use needs a buy price above 0.');
+  if (!(sellQty > 0) || sellPrice < 0) return problem('Enter the amount sold and a sell price.');
+  const held = lots.reduce((sum, lot) => sum + lot.qty, 0);
+  if (sellQty > held + 1e-9) return problem(`You are selling ${sellQty} but your lots hold only ${held}.`);
+
+  const proceeds = sellQty * sellPrice;
+  const methods = [
+    { name: 'First in, first out', pieces: takeInOrder(lots, sellQty) },
+    { name: 'Last in, first out', pieces: takeInOrder([...lots].reverse(), sellQty) },
+    { name: 'Highest cost first', pieces: takeInOrder([...lots].sort((a, b) => b.price - a.price), sellQty) },
+    { name: 'Average cost', pieces: takeProportionally(lots, sellQty) },
+  ].map((method) => {
+    let cost = 0;
+    let shortGain = 0;
+    let longGain = 0;
+    method.pieces.forEach((piece) => {
+      const gain = piece.qty * (sellPrice - piece.price);
+      cost += piece.qty * piece.price;
+      if (piece.days > longDays) longGain += gain; else shortGain += gain;
+    });
+    const gain = proceeds - cost;
+    const tax = taxOn(shortGain, longGain, shortRate, longRate);
+    return { ...method, cost, gain, shortGain, longGain, tax, afterTax: gain - tax };
+  });
+
+  const best = methods.reduce((a, b) => (b.tax < a.tax - 1e-9 ? b : a));
+  const worst = methods.reduce((a, b) => (b.tax > a.tax + 1e-9 ? b : a));
+  const saved = worst.tax - best.tax;
+
+  const insights: string[] = [];
+  if (saved > 0.005) {
+    insights.push(`${best.name} gives the lowest estimated tax at ${money(best.tax)}. ${worst.name} gives the highest at ${money(worst.tax)}, so the choice is worth ${money(saved)}.`);
+  } else {
+    insights.push(`All four methods give the same estimated tax of ${money(best.tax)} for this sale.`);
+  }
+  if (best.gain < 0) insights.push(`This sale is at a loss of ${money(-best.gain)} under ${best.name}. A realised loss can often offset other gains. Check your local rules.`);
+  best.pieces.forEach((piece) => {
+    const toLong = longDays - piece.days + 1;
+    const gain = piece.qty * (sellPrice - piece.price);
+    if (piece.days <= longDays && toLong > 0 && toLong <= 120 && gain > 0 && shortRate > longRate) {
+      insights.push(`${piece.lot} turns long term in ${toLong} day${toLong === 1 ? '' : 's'}. Waiting would cut tax on its ${money(gain)} gain by about ${money(gain * (shortRate - longRate) / 100)}.`);
+    }
+  });
+  const bestGainMethod = methods.reduce((a, b) => (b.gain < a.gain ? b : a));
+  if (bestGainMethod.name !== best.name && bestGainMethod.gain < best.gain - 0.005) {
+    insights.push(`${bestGainMethod.name} shows the smallest gain (${money(bestGainMethod.gain)}), but not the smallest tax, because of how it splits short and long term.`);
+  }
+
+  return {
+    headline: saved > 0.005
+      ? { label: 'Tax you could save by choosing the best method', value: saved, format: 'money', tone: 'gain', caption: `Best: ${best.name}` }
+      : { label: 'Estimated tax on this sale', value: best.tax, format: 'money', caption: 'Same under every method' },
+    rows: [
+      row('Sale proceeds', proceeds, 'money'),
+      row(`Lowest estimated tax (${best.name})`, best.tax, 'money'),
+      row(`Highest estimated tax (${worst.name})`, worst.tax, 'money'),
+      row(`Profit after tax (${best.name})`, best.afterTax, 'money', toneOf(best.afterTax)),
+    ],
+    charts: [{
+      kind: 'bar', title: 'Estimated tax and profit after tax, by method', yFormat: 'money',
+      series: [
+        { name: 'Estimated tax', points: methods.map((m) => ({ x: m.name, y: m.tax })) },
+        { name: 'Profit after tax', points: methods.map((m) => ({ x: m.name, y: m.afterTax })) },
+      ],
+    }],
+    tables: [
+      {
+        title: 'Every method on this sale',
+        columns: [
+          { label: 'Method' },
+          { label: 'Cost basis', format: 'money' },
+          { label: 'Gain', format: 'money', tone: true },
+          { label: 'Short-term gain', format: 'money', tone: true },
+          { label: 'Long-term gain', format: 'money', tone: true },
+          { label: 'Estimated tax', format: 'money' },
+          { label: 'Profit after tax', format: 'money', tone: true },
+        ],
+        rows: methods.map((m) => [m.name, m.cost, m.gain, m.shortGain, m.longGain, m.tax, m.afterTax]),
+      },
+      {
+        title: `Lots sold under ${best.name}`,
+        columns: [
+          { label: 'Lot' },
+          { label: 'Amount sold', format: 'coins' },
+          { label: 'Buy price', format: 'price' },
+          { label: 'Days held', format: 'number' },
+          { label: 'Term' },
+          { label: 'Gain', format: 'money', tone: true },
+        ],
+        rows: best.pieces.map((piece) => [piece.lot, piece.qty, piece.price, piece.days, piece.days > longDays ? 'Long term' : 'Short term', piece.qty * (sellPrice - piece.price)]),
+      },
+    ],
+    insights,
+    note: 'An estimate for planning. Tax rules differ by country, and rules such as wash sales and annual allowances are not modelled.',
+  };
+};
+
+// ───────────────────────── Liquidity pool simulator ─────────────────────────
+
+const poolSimulator: ToolCompute = (i) => {
+  const deposit = value(i, 'deposit');
+  const change = value(i, 'priceChangePct');
+  const feeApr = value(i, 'feeApr');
+  const days = value(i, 'days');
+  if (!finite(deposit, change, feeApr, days)) return problem(missing);
+  if (!(deposit > 0) || !(days > 0) || feeApr < 0) return problem('Deposit and days must be above 0, and fee income cannot be negative.');
+  if (change <= -100) return problem('A price change of -100% or lower is not possible. Use a value above -100.');
+
+  const r = change / 100;
+  const hold = (deposit * (2 + r)) / 2;
+  const pool = deposit * Math.sqrt(1 + r);
+  const lossPct = (pool / hold - 1) * 100;
+  const lossMoney = pool - hold;
+  const feePerDay = (pool * feeApr) / 100 / 365;
+  const fees = feePerDay * days;
+  const net = pool + fees - hold;
+  const netReturn = ((pool + fees - deposit) / deposit) * 100;
+  const breakEvenDays = lossMoney < 0 && feePerDay > 0 ? -lossMoney / feePerDay : 0;
+  const aprNeeded = lossMoney < 0 ? (-lossMoney / pool) / (days / 365) * 100 : 0;
+
+  const changes = [-90, -75, -60, -50, -40, -30, -20, -10, 0, 10, 20, 30, 50, 75, 100, 150, 200, 300, 400];
+  if (!changes.includes(Math.round(change)) && change > -90 && change < 400) { changes.push(Math.round(change)); changes.sort((a, b) => a - b); }
+  const curve: ChartPoint[] = changes.map((c) => ({ x: `${c > 0 ? '+' : ''}${c}%`, y: (2 * Math.sqrt(1 + c / 100)) / (2 + c / 100) * 100 - 100 }));
+
+  const steps = Math.min(Math.ceil(days), 12);
+  const dayPoints = Array.from({ length: steps + 1 }, (_, k) => (days * k) / steps);
+  const timeline = (fn: (d: number) => number): ChartPoint[] => dayPoints.map((d) => ({ x: Math.round(d), y: fn(d) }));
+
+  const insights: string[] = [];
+  insights.push(`A ${share(Math.abs(change))} ${change >= 0 ? 'rise' : 'fall'} in one token leaves the pool ${money(Math.abs(lossMoney))} (${share(Math.abs(lossPct))}) behind simply holding, before fees.`);
+  if (lossMoney >= 0) insights.push('At this price move there is no loss against holding.');
+  else if (breakEvenDays > 0 && breakEvenDays <= days) insights.push(`Fees earn the loss back after about ${Math.ceil(breakEvenDays)} day${Math.ceil(breakEvenDays) === 1 ? '' : 's'}. After ${Math.round(days)} days you are ${money(net)} ${net >= 0 ? 'ahead of' : 'behind'} holding.`);
+  else if (feePerDay > 0) insights.push(`At ${share(feeApr)} a year, fees need about ${Math.ceil(breakEvenDays)} days to cover the loss, longer than your ${Math.round(days)}-day plan. You would need about ${share(aprNeeded)} a year in fees to break even in time.`);
+  else insights.push('With no fee income the loss is never earned back unless the price returns to where it was.');
+  insights.push('The loss only becomes real when you withdraw. If the two prices return to their ratio at deposit, it disappears.');
+
+  return {
+    headline: { label: `Result vs simply holding after ${Math.round(days)} days`, value: net, format: 'money', tone: toneOf(net), caption: `${share(netReturn)} return on your deposit` },
+    rows: [
+      row('Value if you had just held', hold, 'money'),
+      row('Pool value before fees', pool, 'money'),
+      row('Impermanent loss', lossPct, 'percent', toneOf(lossPct)),
+      row('Impermanent loss in money', lossMoney, 'money', toneOf(lossMoney)),
+      row('Fees earned', fees, 'money', toneOf(fees)),
+      row('Net result vs holding', net, 'money', toneOf(net)),
+      ...(lossMoney < 0 ? [row('Fee rate needed to break even (% a year)', aprNeeded, 'share')] : []),
+    ],
+    charts: [
+      {
+        kind: 'line', title: 'Fees against the loss over time', xLabel: 'Days in the pool', yFormat: 'money',
+        series: [
+          { name: 'Fees earned', points: timeline((d) => feePerDay * d) },
+          { name: 'Impermanent loss', points: timeline(() => lossMoney) },
+          { name: 'Net vs holding', points: timeline((d) => lossMoney + feePerDay * d) },
+        ],
+      },
+      { kind: 'bar', title: 'Impermanent loss at different price moves', xLabel: 'Price change of one token', yFormat: 'percent', series: [{ name: 'Loss vs holding', points: curve }] },
+    ],
+    insights,
+    note: 'Assumes a 50/50 constant-product pool, that the price move happens right after you deposit, and that fee income stays at the rate you gave.',
+  };
+};
+
+// ───────────────────────── Scenario and risk planner ─────────────────────────
+
+const scenarioPlanner: ToolCompute = (i) => {
+  const amount = value(i, 'amount');
+  const entry = value(i, 'entry');
+  const current = value(i, 'current');
+  const cases = [
+    { name: 'Bear', price: value(i, 'bearPrice'), prob: value(i, 'bearProb') },
+    { name: 'Base', price: value(i, 'basePrice'), prob: value(i, 'baseProb') },
+    { name: 'Bull', price: value(i, 'bullPrice'), prob: value(i, 'bullProb') },
+  ];
+  const stop = value(i, 'stopPrice');
+  const target = value(i, 'targetPrice');
+  if (!finite(amount, entry, current, stop, target) || cases.some((c) => !finite(c.price, c.prob))) return problem(missing);
+  if (!positive(amount, entry, current)) return problem('Amount, buy price and current price must be above 0.');
+  if (cases.some((c) => c.price < 0 || c.prob < 0)) return problem('Case prices and chances cannot be negative.');
+  const probSum = cases.reduce((sum, c) => sum + c.prob, 0);
+  if (Math.abs(probSum - 100) > 0.01) return problem(`Your three chances add up to ${probSum.toFixed(1)}%. They must add to 100%.`);
+  if (stop < 0 || target < 0) return problem('Stop-loss and target cannot be negative.');
+  if (stop > 0 && stop >= current) return problem('The stop-loss must be below the current price.');
+  if (target > 0 && target <= current) return problem('The target must be above the current price.');
+
+  const cost = amount * entry;
+  const now = amount * current;
+  const unrealized = now - cost;
+  const expectedPrice = cases.reduce((sum, c) => sum + (c.prob / 100) * c.price, 0);
+  const expectedValue = amount * expectedPrice;
+  const expectedMove = (expectedPrice / current - 1) * 100;
+  const chanceBelow = cases.filter((c) => c.price < current).reduce((sum, c) => sum + c.prob, 0);
+  const recoverToEntry = (entry / current - 1) * 100;
+
+  const moves = [-70, -50, -30, -20, -10, 0, 10, 20, 30, 50, 100, 200, 300];
+  const ladder = moves.map((m) => {
+    const price = current * (1 + m / 100);
+    const v = amount * price;
+    return { m, price, v, pnl: v - cost, pnlPct: (v / cost - 1) * 100, recover: m < 0 ? (1 / (1 + m / 100) - 1) * 100 : '—' };
+  });
+
+  const insights: string[] = [];
+  insights.push(unrealized >= 0
+    ? `You are up ${money(unrealized)} on this position. A fall of ${share((1 - entry / current) * 100)} would take you back to your buy price.`
+    : `You are down ${money(-unrealized)}. The price must rise ${share(recoverToEntry)} to get back to your buy price.`);
+  insights.push(`Your weighted outlook is ${money(expectedValue)}, a ${share(Math.abs(expectedMove))} ${expectedMove >= 0 ? 'rise' : 'fall'} from now. There is a ${share(chanceBelow)} chance of ending below today's price.`);
+  const bear = cases[0];
+  if (bear) insights.push(`In your bear case the position falls to ${money(amount * bear.price)}, a loss of ${money(amount * (current - bear.price))} from today. It then needs a ${share(bear.price > 0 ? (current / bear.price - 1) * 100 : Infinity)} rise to recover.`);
+
+  const rows: ToolRow[] = [
+    row('Position value now', now, 'money'),
+    row('Unrealised profit or loss', unrealized, 'money', toneOf(unrealized)),
+    row('Probability-weighted value', expectedValue, 'money'),
+    row('Expected move from today', expectedMove, 'percent', toneOf(expectedMove)),
+    row('Chance of ending below today', chanceBelow, 'share'),
+  ];
+  if (stop > 0) {
+    rows.push(row('Loss from today if the stop is hit', -amount * (current - stop), 'money', 'loss'));
+    rows.push(row('Result vs your buy price if the stop is hit', amount * (stop - entry), 'money', toneOf(stop - entry)));
+  }
+  if (target > 0) rows.push(row('Gain from today if the target is hit', amount * (target - current), 'money', 'gain'));
+  if (stop > 0 && target > 0) {
+    const rr = (target - current) / (current - stop);
+    rows.push(row('Reward to risk', rr, 'number'));
+    insights.push(`Reward to risk is ${rr.toFixed(2)} to 1. You need to be right ${share(100 / (1 + rr))} of the time just to break even on repeated trades like this.`);
+  }
+
+  return {
+    headline: { label: 'Probability-weighted value of your position', value: expectedValue, format: 'money', tone: toneOf(expectedValue - now), caption: `Today: ${money(now)}` },
+    rows,
+    charts: [{ kind: 'bar', title: 'Profit or loss vs your buy price, by price move from today', xLabel: 'Move from current price', yFormat: 'money', series: [{ name: 'Profit or loss', points: ladder.map((l) => ({ x: `${l.m > 0 ? '+' : ''}${l.m}%`, y: l.pnl })) }] }],
+    tables: [
+      {
+        title: 'Your three outcomes',
+        columns: [{ label: 'Case' }, { label: 'Chance', format: 'share' }, { label: 'Price', format: 'price' }, { label: 'Position value', format: 'money' }, { label: 'Profit or loss vs buy', format: 'money', tone: true }, { label: 'Move from today', format: 'percent', tone: true }],
+        rows: cases.map((c) => [c.name, c.prob, c.price, amount * c.price, amount * (c.price - entry), (c.price / current - 1) * 100]),
+      },
+      {
+        title: 'Price ladder',
+        columns: [{ label: 'Move' }, { label: 'Price', format: 'price' }, { label: 'Position value', format: 'money' }, { label: 'Profit or loss vs buy', format: 'money', tone: true }, { label: 'Return on cost', format: 'percent', tone: true }, { label: 'Rise needed to recover' }],
+        rows: ladder.map((l) => [`${l.m > 0 ? '+' : ''}${l.m}%`, l.price, l.v, l.pnl, l.pnlPct, typeof l.recover === 'number' ? `+${l.recover.toFixed(0)}%` : l.recover]),
+      },
+    ],
+    insights,
+    note: 'The chances are your own estimates. The result is only as good as they are.',
+  };
+};
+
+// ───────────────────────── Portfolio rebalancer ─────────────────────────
+
+const rebalancer: ToolCompute = (i) => {
+  const all = [1, 2, 3, 4, 5].map((n) => ({ name: `Holding ${n}`, value: value(i, `value${n}`), target: value(i, `target${n}`) }));
+  const newCash = value(i, 'newCash');
+  const feePct = value(i, 'feePct');
+  const band = value(i, 'bandPct');
+  if (all.some((h) => !finite(h.value, h.target)) || !finite(newCash, feePct, band)) return problem(missing);
+  if (all.some((h) => h.value < 0 || h.target < 0) || newCash < 0 || feePct < 0 || band < 0) return problem('Values, targets, fees and bands cannot be negative.');
+  const targetSum = all.reduce((sum, h) => sum + h.target, 0);
+  if (Math.abs(targetSum - 100) > 0.01) return problem(`Your targets add up to ${targetSum.toFixed(1)}%. They must add to 100%.`);
+
+  const holdings = all.filter((h) => h.value > 0 || h.target > 0);
+  const current = holdings.reduce((sum, h) => sum + h.value, 0);
+  const total = current + newCash;
+  if (!(total > 0)) return problem('Enter at least one holding value or some new money.');
+
+  const lines = holdings.map((h) => {
+    const nowPct = current > 0 ? (h.value / current) * 100 : 0;
+    const desired = (total * h.target) / 100;
+    const trade = desired - h.value;
+    return { ...h, nowPct, drift: nowPct - h.target, desired, trade };
+  });
+  const traded = lines.reduce((sum, l) => sum + Math.abs(l.trade), 0);
+  const fees = traded * (feePct / 100);
+  const maxDrift = lines.reduce((m, l) => Math.max(m, Math.abs(l.drift)), 0);
+  const needed = maxDrift > band;
+
+  const underTotal = lines.reduce((sum, l) => sum + Math.max(0, l.trade), 0);
+  const buyOnly = lines.map((l) => ({ ...l, buy: underTotal > 0 ? (Math.max(0, l.trade) / underTotal) * newCash : 0 }));
+  const buyOnlyAfter = buyOnly.map((l) => ({ ...l, afterPct: ((l.value + l.buy) / total) * 100 }));
+  const buyOnlyMaxDrift = buyOnlyAfter.reduce((m, l) => Math.max(m, Math.abs(l.afterPct - l.target)), 0);
+
+  const over = lines.reduce((a, b) => (b.drift > a.drift ? b : a));
+  const under = lines.reduce((a, b) => (b.drift < a.drift ? b : a));
+  const insights: string[] = [];
+  insights.push(needed
+    ? `Your biggest drift is ${share(maxDrift)} points, past your ${share(band)} band, so a rebalance is due.`
+    : `Your biggest drift is ${share(maxDrift)} points, inside your ${share(band)} band. Trading now would mostly cost fees.`);
+  if (over.drift > 0.05) insights.push(`${over.name} is overweight by ${share(over.drift)} points (${share(over.nowPct)} against a ${share(over.target)} target).`);
+  if (under.drift < -0.05) insights.push(`${under.name} is underweight by ${share(-under.drift)} points.`);
+  if (needed) insights.push(`A full rebalance moves ${money(traded)} and costs about ${money(fees)} in fees, ${share(total > 0 ? (fees / total) * 100 : 0)} of the portfolio.`);
+  if (newCash > 0) insights.push(`Putting your ${money(newCash)} only into underweight holdings, with no selling, leaves a worst drift of ${share(buyOnlyMaxDrift)} points and costs about ${money(newCash * (feePct / 100))} in fees.`);
+
+  const tables: ToolTable[] = [{
+    title: 'Full rebalance',
+    columns: [{ label: 'Holding' }, { label: 'Value now', format: 'money' as const }, { label: 'Now', format: 'share' as const }, { label: 'Target', format: 'share' as const }, { label: 'Drift (points)', format: 'number' as const, tone: true }, { label: 'Buy (+) or sell (−)', format: 'money' as const, tone: true }, { label: 'Value after', format: 'money' as const }],
+    rows: lines.map((l) => [l.name, l.value, l.nowPct, l.target, l.drift, l.trade, l.desired]),
+  }];
+  if (newCash > 0) {
+    tables.push({
+      title: 'Buy-only plan with your new money',
+      columns: [{ label: 'Holding' }, { label: 'Buy', format: 'money' as const }, { label: 'Value after', format: 'money' as const }, { label: 'Share after', format: 'share' as const }, { label: 'Target', format: 'share' as const }, { label: 'Drift left (points)', format: 'number' as const, tone: true }],
+      rows: buyOnlyAfter.map((l) => [l.name, l.buy, l.value + l.buy, l.afterPct, l.target, l.afterPct - l.target]),
+    });
+  }
+
+  return {
+    headline: { label: needed ? 'Total to trade for a full rebalance' : 'Your portfolio is within your band', value: needed ? traded : maxDrift, format: needed ? 'money' : 'share', caption: needed ? `About ${money(fees)} in fees` : 'Biggest drift, in percentage points' },
+    rows: [
+      row('Portfolio value after adding new money', total, 'money'),
+      row('Biggest drift (points)', maxDrift, 'number'),
+      row('Amount to trade', traded, 'money'),
+      row('Estimated fees', fees, 'money'),
+    ],
+    charts: [{ kind: 'bar', title: 'Where you are against where you want to be', yFormat: 'share', series: [
+      { name: 'Now', points: lines.map((l) => ({ x: l.name, y: l.nowPct })) },
+      { name: 'Target', points: lines.map((l) => ({ x: l.name, y: l.target })) },
+    ] }],
+    tables,
+    insights,
+    note: 'Ignores tax on sales. Selling a holding that has gained can trigger tax, so the buy-only plan may be cheaper overall.',
+  };
+};
+
+// ───────────────────────── Long-term wealth planner ─────────────────────────
+
+interface Projection { values: number[]; contributed: number[] }
+
+const project = (start: number, monthly: number, raisePct: number, years: number, ratePct: number): Projection => {
+  const monthlyRate = (1 + ratePct / 100) ** (1 / 12) - 1;
+  const values = [start];
+  const contributed = [start];
+  let balance = start;
+  let paid = start;
+  for (let month = 0; month < years * 12; month += 1) {
+    const add = monthly * (1 + raisePct / 100) ** Math.floor(month / 12);
+    balance = balance * (1 + monthlyRate) + add;
+    paid += add;
+    if ((month + 1) % 12 === 0) { values.push(balance); contributed.push(paid); }
+  }
+  return { values, contributed };
+};
+
+const finalOf = (p: Projection): number => p.values[p.values.length - 1] ?? 0;
+
+const longTermPlan: ToolCompute = (i) => {
+  const start = value(i, 'start');
+  const monthly = value(i, 'monthly');
+  const raise = value(i, 'raisePct');
+  const years = Math.floor(value(i, 'years'));
+  const low = value(i, 'lowRate');
+  const base = value(i, 'baseRate');
+  const high = value(i, 'highRate');
+  const inflation = value(i, 'inflation');
+  const goal = value(i, 'goal');
+  if (!finite(start, monthly, raise, years, low, base, high, inflation, goal)) return problem(missing);
+  if (start < 0 || monthly < 0 || raise < 0 || inflation < 0 || goal < 0) return problem('Amounts, increases, inflation and the goal cannot be negative.');
+  if (!(start + monthly > 0)) return problem('Enter a starting amount or a monthly amount.');
+  if (years < 1 || years > 40) return problem('Years must be between 1 and 40.');
+  if ([low, base, high].some((r) => r <= -100)) return problem('A yearly return of -100% or lower is not possible.');
+  if (!(low <= base && base <= high)) return problem('Order your returns low, base, high. Low should not be above base, and base should not be above high.');
+
+  const lowP = project(start, monthly, raise, years, low);
+  const baseP = project(start, monthly, raise, years, base);
+  const highP = project(start, monthly, raise, years, high);
+  const real = (amount: number, year: number): number => amount / (1 + inflation / 100) ** year;
+  const finalBase = finalOf(baseP);
+  const paid = baseP.contributed[baseP.contributed.length - 1] ?? 0;
+  const yearsAxis = baseP.values.map((_, y) => y);
+  const series = (name: string, values: number[]) => ({ name, points: values.map((y, k) => ({ x: k, y })) });
+
+  const insights: string[] = [];
+  insights.push(`Of your base-case ${money(finalBase)}, ${money(paid)} is money you put in and ${money(finalBase - paid)} (${share(finalBase > 0 ? ((finalBase - paid) / finalBase) * 100 : 0)}) is growth.`);
+  insights.push(`After ${share(inflation)} yearly inflation, that is worth ${money(real(finalBase, years))} in today's money.`);
+  insights.push(`The gap between your low and high cases is ${money(finalOf(highP) - finalOf(lowP))}. Returns matter more than any one deposit.`);
+
+  if (goal > 0) {
+    const yearReached = (p: Projection): number => p.values.findIndex((v) => v >= goal);
+    const label = (p: Projection, name: string): string => {
+      const y = yearReached(p);
+      return y < 0 ? `${name}: not reached in ${years} years` : `${name}: year ${y}`;
+    };
+    insights.push(`Goal of ${money(goal)}. ${label(lowP, 'Low')}. ${label(baseP, 'Base')}. ${label(highP, 'High')}.`);
+    if (finalBase < goal) {
+      let lo = monthly;
+      let hi = Math.max(monthly * 2, 1000);
+      while (finalOf(project(start, hi, raise, years, base)) < goal && hi < 1e9) hi *= 2;
+      for (let step = 0; step < 60; step += 1) {
+        const mid = (lo + hi) / 2;
+        if (finalOf(project(start, mid, raise, years, base)) < goal) lo = mid; else hi = mid;
+      }
+      insights.push(`To reach ${money(goal)} in the base case you would need about ${money(hi)} a month, against ${money(monthly)} now.`);
+    } else {
+      insights.push('Your base case reaches the goal. The low case is the one to plan around.');
+    }
+  }
+
+  return {
+    headline: { label: `Base case after ${years} years`, value: finalBase, format: 'money', tone: 'gain', caption: `${money(real(finalBase, years))} in today's money` },
+    rows: [
+      row('You put in', paid, 'money'),
+      row('Low case', finalOf(lowP), 'money'),
+      row('Base case', finalBase, 'money'),
+      row('High case', finalOf(highP), 'money'),
+      row('Base case in today’s money', real(finalBase, years), 'money'),
+      row('Base case growth', finalBase - paid, 'money', toneOf(finalBase - paid)),
+    ],
+    charts: [
+      { kind: 'line', title: 'Three scenarios against what you put in', xLabel: 'Year', yFormat: 'money', series: [series('Low', lowP.values), series('Base', baseP.values), series('High', highP.values), series('You put in', baseP.contributed)] },
+      { kind: 'area', title: 'Base case, before and after inflation', xLabel: 'Year', yFormat: 'money', series: [series('Base case', baseP.values), { name: 'In today’s money', points: baseP.values.map((v, y) => ({ x: y, y: real(v, y) })) }] },
+    ],
+    tables: [{
+      title: 'Year by year',
+      columns: [{ label: 'Year', format: 'number' }, { label: 'You put in', format: 'money' }, { label: 'Low', format: 'money' }, { label: 'Base', format: 'money' }, { label: 'High', format: 'money' }, { label: 'Base, today’s money', format: 'money' }],
+      rows: yearsAxis.slice(1).map((y) => [y, baseP.contributed[y] ?? 0, lowP.values[y] ?? 0, baseP.values[y] ?? 0, highP.values[y] ?? 0, real(baseP.values[y] ?? 0, y)]),
+    }],
+    insights,
+    note: 'Returns are compounded monthly from a yearly rate and contributions are added at the end of each month. Real returns, especially in crypto, are uneven.',
+  };
+};
+
+// ───────────────────────── Exchange cost comparison ─────────────────────────
+
+const exchangeFees: ToolCompute = (i) => {
+  const trades = value(i, 'tradesPerMonth');
+  const size = value(i, 'tradeSize');
+  const takerShare = value(i, 'takerShare');
+  const withdrawals = value(i, 'withdrawalsPerMonth');
+  const exchanges = ['A', 'B', 'C'].map((name) => ({
+    name: `Exchange ${name}`, maker: value(i, `feeMaker${name}`), taker: value(i, `feeTaker${name}`), spread: value(i, `spread${name}`), withdraw: value(i, `withdraw${name}`),
+  }));
+  if (!finite(trades, size, takerShare, withdrawals) || exchanges.some((e) => !finite(e.maker, e.taker, e.spread, e.withdraw))) return problem(missing);
+  if (trades < 0 || size < 0 || withdrawals < 0 || exchanges.some((e) => e.maker < 0 || e.taker < 0 || e.spread < 0 || e.withdraw < 0)) return problem('Fees, spreads and trade counts cannot be negative.');
+  if (takerShare < 0 || takerShare > 100) return problem('The market-order share must be between 0 and 100.');
+
+  const volume = trades * 12 * size;
+  const t = takerShare / 100;
+  const costs = exchanges.map((e) => {
+    const variableRate = t * (e.taker / 100 + e.spread / 20000) + (1 - t) * (e.maker / 100);
+    const tradingFees = volume * (t * (e.taker / 100) + (1 - t) * (e.maker / 100));
+    const spreadCost = volume * t * (e.spread / 20000);
+    const withdrawalFees = withdrawals * 12 * e.withdraw;
+    const total = tradingFees + spreadCost + withdrawalFees;
+    return { ...e, variableRate, fixed: withdrawalFees, tradingFees, spreadCost, withdrawalFees, total };
+  });
+  const sorted = [...costs].sort((a, b) => a.total - b.total);
+  const cheapest = sorted[0];
+  const priciest = sorted[sorted.length - 1];
+  const second = sorted[1];
+  if (!cheapest || !priciest || !second) return problem(missing);
+  const saving = priciest.total - cheapest.total;
+
+  const insights: string[] = [];
+  insights.push(`${cheapest.name} is cheapest for your pattern at ${money(cheapest.total)} a year. ${priciest.name} costs ${money(priciest.total)}, so picking well saves ${money(saving)} a year.`);
+  if (volume > 0) insights.push(`You trade about ${money(volume)} a year. ${cheapest.name} costs ${share((cheapest.total / volume) * 100)} of that, ${priciest.name} ${share((priciest.total / volume) * 100)}.`);
+  const rateGap = second.variableRate - cheapest.variableRate;
+  const fixedGap = cheapest.fixed - second.fixed;
+  if (Math.abs(rateGap) > 1e-12 && fixedGap / rateGap > 0) {
+    const crossover = fixedGap / rateGap;
+    const lowRate = rateGap > 0 ? cheapest : second;
+    const highRate = rateGap > 0 ? second : cheapest;
+    insights.push(`${cheapest.name} and ${second.name} swap places at about ${money(crossover)} of yearly volume. ${lowRate.name} is cheaper above that, ${highRate.name} below it.`);
+  }
+  if (takerShare > 50) insights.push('Most of your trades are market orders. Placing limit orders instead would use the lower maker fee and avoid paying the spread.');
+
+  return {
+    headline: { label: 'Yearly saving, cheapest vs most expensive', value: saving, format: 'money', tone: 'gain', caption: `${cheapest.name} is cheapest` },
+    rows: [
+      row('Yearly trading volume', volume, 'money'),
+      ...costs.map((c) => row(`${c.name}: cost per year`, c.total, 'money')),
+    ],
+    charts: [{ kind: 'bar', stacked: true, title: 'Yearly cost, by type', yFormat: 'money', series: [
+      { name: 'Trading fees', points: costs.map((c) => ({ x: c.name, y: c.tradingFees })) },
+      { name: 'Spread', points: costs.map((c) => ({ x: c.name, y: c.spreadCost })) },
+      { name: 'Withdrawals', points: costs.map((c) => ({ x: c.name, y: c.withdrawalFees })) },
+    ] }],
+    tables: [{
+      title: 'Yearly cost compared',
+      columns: [{ label: 'Exchange' }, { label: 'Trading fees', format: 'money' }, { label: 'Spread', format: 'money' }, { label: 'Withdrawals', format: 'money' }, { label: 'Total a year', format: 'money' }, { label: 'Share of volume', format: 'share' }, { label: 'Extra vs cheapest', format: 'money' }],
+      rows: costs.map((c) => [c.name, c.tradingFees, c.spreadCost, c.withdrawalFees, c.total, volume > 0 ? (c.total / volume) * 100 : 0, c.total - cheapest.total]),
+    }],
+    insights,
+    note: 'Spread cost is counted on market orders only, at half the quoted spread. Check each exchange’s current fee tiers before moving funds.',
+  };
+};
+
+// ───────────────────────── DCA risk simulator ─────────────────────────
+
+const mulberry32 = (seed: number) => () => {
+  let t = (seed += 0x6d2b79f5);
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+
+const percentile = (sorted: number[], p: number): number => {
+  const index = Math.min(sorted.length - 1, Math.max(0, Math.round((p / 100) * (sorted.length - 1))));
+  return sorted[index] ?? 0;
+};
+
+const RUNS = 2000;
+
+const dcaSimulator: ToolCompute = (i) => {
+  const start = value(i, 'start');
+  const monthly = value(i, 'monthly');
+  const years = Math.floor(value(i, 'years'));
+  const expected = value(i, 'expectedReturn');
+  const vol = value(i, 'volatility');
+  if (!finite(start, monthly, years, expected, vol)) return problem(missing);
+  if (start < 0 || monthly < 0 || !(start + monthly > 0)) return problem('Enter a starting amount or a monthly amount. Neither can be negative.');
+  if (years < 1 || years > 20) return problem('Years must be between 1 and 20.');
+  if (expected <= -100) return problem('Expected return must be above -100%.');
+  if (vol <= 0 || vol > 300) return problem('Volatility must be above 0 and at most 300.');
+
+  const months = years * 12;
+  const sigma = vol / 100;
+  const drift = (Math.log(1 + expected / 100) - (sigma * sigma) / 2) / 12;
+  const monthlySigma = sigma / Math.sqrt(12);
+  const random = mulberry32(Math.floor(start * 31 + monthly * 17 + years * 13 + expected * 7 + vol * 3) >>> 0);
+  const gaussian = (): number => Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random());
+
+  const checkpoints: number[] = [0];
+  for (let m = 3; m <= months; m += 3) checkpoints.push(m);
+  if (checkpoints[checkpoints.length - 1] !== months) checkpoints.push(months);
+  const grid = checkpoints.map(() => new Float64Array(RUNS));
+  const finals = new Float64Array(RUNS);
+  const lumps = new Float64Array(RUNS);
+  const invested = start + monthly * months;
+
+  for (let run = 0; run < RUNS; run += 1) {
+    let price = 1;
+    let units = start;
+    let cp = 0;
+    const record = (month: number) => {
+      while (cp < checkpoints.length && checkpoints[cp] === month) { (grid[cp] as Float64Array)[run] = units * price; cp += 1; }
+    };
+    record(0);
+    for (let m = 0; m < months; m += 1) {
+      units += monthly / price;
+      price *= Math.exp(drift + monthlySigma * gaussian());
+      record(m + 1);
+    }
+    finals[run] = units * price;
+    lumps[run] = invested * price;
+  }
+
+  const sortedFinals = Array.from(finals).sort((a, b) => a - b);
+  const sortedLumps = Array.from(lumps).sort((a, b) => a - b);
+  const belowInvested = sortedFinals.filter((f) => f < invested).length / RUNS * 100;
+  let dcaWins = 0;
+  for (let run = 0; run < RUNS; run += 1) if ((finals[run] ?? 0) > (lumps[run] ?? 0)) dcaWins += 1;
+  const dcaWinPct = (dcaWins / RUNS) * 100;
+  const p10 = percentile(sortedFinals, 10);
+  const p50 = percentile(sortedFinals, 50);
+  const p90 = percentile(sortedFinals, 90);
+
+  const band = (p: number): ChartPoint[] => checkpoints.map((m, k) => ({ x: Math.round((m / 12) * 100) / 100, y: percentile(Array.from(grid[k] as Float64Array).sort((a, b) => a - b), p) }));
+  const investedLine: ChartPoint[] = checkpoints.map((m) => ({ x: Math.round((m / 12) * 100) / 100, y: start + monthly * m }));
+
+  const insights: string[] = [];
+  insights.push(`Across ${RUNS.toLocaleString('en-US')} simulated paths, the middle outcome is ${money(p50)} on ${money(invested)} put in. The bad case (1 in 10) is ${money(p10)} and the good case (1 in 10) is ${money(p90)}.`);
+  insights.push(belowInvested >= 1
+    ? `${share(belowInvested)} of paths end below what you put in. That is the loss risk this plan carries even though you buy steadily.`
+    : 'Almost no paths end below what you put in at these settings. If that feels too easy, check your expected return and volatility.');
+  insights.push(`Buying monthly beat investing everything on day one in ${share(dcaWinPct)} of paths. In the bad case, monthly buying ends at ${money(p10)} against ${money(percentile(sortedLumps, 10))} for the lump sum.`);
+  if (expected > 0) insights.push(`Higher volatility widens the fan without changing the middle much. Try the presets to see how a more volatile asset changes your bad case.`);
+
+  return {
+    headline: { label: 'Middle outcome', value: p50, format: 'money', tone: toneOf(p50 - invested), caption: `On ${money(invested)} put in. Range: ${money(p10)} to ${money(p90)}` },
+    rows: [
+      row('You put in', invested, 'money'),
+      row('Bad case (10th percentile)', p10, 'money', toneOf(p10 - invested)),
+      row('Middle case (median)', p50, 'money', toneOf(p50 - invested)),
+      row('Good case (90th percentile)', p90, 'money', toneOf(p90 - invested)),
+      row('Chance of ending below what you put in', belowInvested, 'share'),
+      row('Chance monthly buying beats a lump sum', dcaWinPct, 'share'),
+    ],
+    charts: [{ kind: 'line', title: 'Range of outcomes over time', xLabel: 'Year', yFormat: 'money', series: [
+      { name: 'Good case (90th)', points: band(90) },
+      { name: 'Middle (median)', points: band(50) },
+      { name: 'Bad case (10th)', points: band(10) },
+      { name: 'You put in', points: investedLine },
+    ] }],
+    tables: [{
+      title: 'Where the plan could end',
+      columns: [{ label: 'Percentile' }, { label: 'Final value', format: 'money' }, { label: 'Return on what you put in', format: 'percent', tone: true }, { label: 'Lump sum instead', format: 'money' }],
+      rows: [5, 10, 25, 50, 75, 90, 95].map((p) => {
+        const v = percentile(sortedFinals, p);
+        return [`${p}th`, v, invested > 0 ? (v / invested - 1) * 100 : 0, percentile(sortedLumps, p)];
+      }),
+    }],
+    insights,
+    note: 'A simple model with steady volatility and random monthly moves. Real markets have sharper crashes and long slumps. Read it as a range of plausible outcomes, not a forecast. The same inputs always give the same result.',
+  };
+};
+
+export const PAID_COMPUTE: Record<string, ToolCompute> = {
+  'tax-lots': taxLots,
+  'liquidity-pool': poolSimulator,
+  'scenario-planner': scenarioPlanner,
+  rebalancer,
+  'long-term-plan': longTermPlan,
+  'exchange-fees': exchangeFees,
+  'dca-simulator': dcaSimulator,
+};

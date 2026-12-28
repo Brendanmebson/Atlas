@@ -37,6 +37,9 @@ interface CryptoContextType {
 
 const CryptoContext = createContext<CryptoContextType | undefined>(undefined);
 
+// CoinGecko's free tier is rate limited, so one minute is a safe polling interval.
+const PRICE_REFRESH_MS = 60_000;
+
 export const CryptoProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [coins, setCoins] = useState<CryptoCoin[]>([]);
   const [loading, setLoading] = useState(true);
@@ -44,10 +47,10 @@ export const CryptoProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [currency, setCurrency] = useState('usd');
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
 
-  const fetchCoins = async () => {
+  const fetchCoins = async (silent = false) => {
     try {
       // Only show loading spinner on initial fetch (when coins list is empty)
-      if (coins.length === 0) {
+      if (!silent && coins.length === 0) {
         setLoading(true);
       }
       setError(null);
@@ -94,6 +97,8 @@ export const CryptoProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   useEffect(() => {
     fetchCoins();
+    const timer = window.setInterval(() => fetchCoins(true), PRICE_REFRESH_MS);
+    return () => window.clearInterval(timer);
   }, [currency]);
 
   return (

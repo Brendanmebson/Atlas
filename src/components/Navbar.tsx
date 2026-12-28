@@ -33,8 +33,8 @@ import {
 } from '@mui/icons-material';
 import { useTheme } from '../contexts/ThemeContext';
 import { useCrypto } from '../contexts/CryptoContext';
-import atlasDarkLogo from '../assets/atlas-dark.png';
-import atlasWhiteLogo from '../assets/atlas-white.png';
+import atlasDarkLogo from '../assets/meridianfi-dark.svg';
+import atlasWhiteLogo from '../assets/meridianfi-white.svg';
 
 const Search = styled('div')(({ theme }) => ({
   position: 'relative',
@@ -81,7 +81,6 @@ const StyledInputBase = styled(InputBase)(({ theme }) => ({
 const Navbar: React.FC = () => {
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const [mobileMoreAnchorEl, setMobileMoreAnchorEl] = useState<null | HTMLElement>(null);
-  const [showSearch, setShowSearch] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const { theme: currentTheme, setTheme, isDark } = useTheme();
   const { searchCoins } = useCrypto();
@@ -225,7 +224,7 @@ const Navbar: React.FC = () => {
               <Box 
                 component="img"
                 src={isDark ? atlasWhiteLogo : atlasDarkLogo}
-                alt="Atlas Logo"
+                alt="Meridianfi Logo"
                 sx={{ height: 32, width: 'auto' }}
               />
               <Box component="span" sx={{
@@ -234,7 +233,7 @@ const Navbar: React.FC = () => {
                 WebkitBackgroundClip: 'text',
                 WebkitTextFillColor: 'transparent',
               }}>
-                Atlas
+                Meridianfi
               </Box>
             </Typography>
 

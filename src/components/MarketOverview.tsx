@@ -25,7 +25,6 @@ import {
   ArrowDownward as ArrowDownIcon,
   TrendingUp as GainersIcon,
   TrendingDown as LosersIcon,
-  FormatListBulleted as AllIcon,
 } from '@mui/icons-material';
 import { useCrypto } from '../contexts/CryptoContext';
 import { formatCurrency, formatPercentage } from '../utils/formatters';

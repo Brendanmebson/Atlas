@@ -298,7 +298,7 @@ const Holdings: React.FC<{ hidden: boolean }> = ({ hidden }) => {
 
 const ConvertCard: React.FC<{ coins: CryptoCoin[] }> = ({ coins }) => {
   const { addTransaction, portfolio } = usePortfolio();
-  const [cash, setCash] = useLocalState('atlas-cash', STARTING_CASH);
+  const [cash, setCash] = useLocalState('meridianfi-cash', STARTING_CASH);
   const options = useMemo(() => [{ id: 'usd', symbol: 'USD', price: 1 }, ...coins.slice(0, 20).map((c) => ({ id: c.id, symbol: c.symbol.toUpperCase(), price: c.current_price }))], [coins]);
   const [from, setFrom] = useState('usd');
   const [to, setTo] = useState('ethereum');
@@ -405,7 +405,7 @@ const Movers: React.FC<{ coins: CryptoCoin[] }> = ({ coins }) => {
 
 const SEED_ACTIVITY = [
   { kind: 'in', title: 'Received BTC', sub: 'From Ledger · 2h ago', amount: '+0.0420 BTC' },
-  { kind: 'swap', title: 'Swapped USDT → ETH', sub: 'Atlas Convert · Yesterday', amount: '+0.612 ETH' },
+  { kind: 'swap', title: 'Swapped USDT → ETH', sub: 'Meridianfi Convert · Yesterday', amount: '+0.612 ETH' },
   { kind: 'out', title: 'Sent SOL', sub: 'To Phantom · 3 days ago', amount: '−12.5 SOL' },
   { kind: 'yield', title: 'Staking reward', sub: 'ETH vault · 4 days ago', amount: '+0.0041 ETH' },
 ];
@@ -461,7 +461,7 @@ const PromoCard: React.FC = () => {
 const Dashboard: React.FC = () => {
   const navigate = useNavigate();
   const { coins, loading, error } = useCrypto();
-  const [hidden, setHidden] = useLocalState('atlas-hide-balances-v2', false);
+  const [hidden, setHidden] = useLocalState('meridianfi-hide-balances-v2', false);
   const toggleHidden = () => setHidden((h) => !h);
 
   useEffect(() => {
