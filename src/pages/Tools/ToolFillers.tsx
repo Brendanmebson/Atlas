@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Alert, Autocomplete, Button, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Autocomplete, Box, Button, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material';
 import { useCrypto, type CryptoCoin } from '../../contexts/CryptoContext';
 import { fillFromCoin, fillHoldings, fillLots, fillPosition, fillStartValue, fillTradingPattern, heldCoins, type FillOutcome, type FillSuccess } from '../../tools/autofill';
 import type { ToolMeta } from '../../tools/types';
@@ -10,16 +10,26 @@ const price = (amount: number): string => amount.toLocaleString('en-US', { maxim
 interface CoinPickerProps {
   tool: ToolMeta;
   onFill: (values: Record<string, number>) => void;
+  /** Tells the page which coin sits in each slot, so results can name the coins. */
+  onPick?: (slot: number, coin: CryptoCoin | null) => void;
 }
 
-/** "Start from a coin": fills price, supply and market cap fields from live data. */
-export const CoinPicker: React.FC<CoinPickerProps> = ({ tool, onFill }) => {
+interface SlotPickerProps {
+  tool: ToolMeta;
+  slot: number;
+  label: string;
+  onFill: (values: Record<string, number>) => void;
+  onPick?: (slot: number, coin: CryptoCoin | null) => void;
+}
+
+const SlotPicker: React.FC<SlotPickerProps> = ({ tool, slot, label, onFill, onPick }) => {
   const { coins, loading } = useCrypto();
   const [coin, setCoin] = useState<CryptoCoin | null>(null);
 
   const choose = (next: CryptoCoin | null) => {
     setCoin(next);
-    if (next) onFill(fillFromCoin(tool, next));
+    onPick?.(slot, next);
+    if (next) onFill(fillFromCoin(tool, next, slot, coins));
   };
 
   const change = coin?.price_change_percentage_24h ?? 0;
@@ -34,7 +44,30 @@ export const CoinPicker: React.FC<CoinPickerProps> = ({ tool, onFill }) => {
         onChange={(_, next) => choose(next)}
         getOptionLabel={(option) => `${option.name} (${option.symbol.toUpperCase()})`}
         isOptionEqualToValue={(a, b) => a.id === b.id}
-        renderInput={(params) => <TextField {...params} label="Start from a coin" placeholder="Search Bitcoin, Ethereum…" />}
+        renderOption={(props, option) => (
+          <li {...props} key={option.id}>
+            <img src={option.image} alt="" width={22} height={22} style={{ borderRadius: '50%', marginRight: 10 }} />
+            {option.name}
+            <Typography component="span" variant="caption" color="text.secondary" sx={{ ml: 1 }}>{option.symbol.toUpperCase()}</Typography>
+            <Typography component="span" variant="caption" color="text.secondary" sx={{ ml: 'auto', pl: 2 }}>{price(option.current_price)}</Typography>
+          </li>
+        )}
+        renderInput={(params) => (
+          <TextField
+            {...params}
+            label={label}
+            placeholder="Search Bitcoin, Ethereum…"
+            InputProps={{
+              ...params.InputProps,
+              startAdornment: coin ? (
+                <>
+                  <img src={coin.image} alt="" width={22} height={22} style={{ borderRadius: '50%', marginLeft: 4, marginRight: 4 }} />
+                  {params.InputProps.startAdornment}
+                </>
+              ) : params.InputProps.startAdornment,
+            }}
+          />
+        )}
       />
       {coin && (
         <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
@@ -49,6 +82,16 @@ export const CoinPicker: React.FC<CoinPickerProps> = ({ tool, onFill }) => {
         </Stack>
       )}
     </Stack>
+  );
+};
+
+/** "Start from a coin": fills price, supply and market cap fields from live data. One picker per slot. */
+export const CoinPicker: React.FC<CoinPickerProps> = ({ tool, onFill, onPick }) => {
+  const slots = tool.coinSlots ?? ['Start from a coin'];
+  return (
+    <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gridColumn: slots.length > 1 ? '1 / -1' : undefined }}>
+      {slots.map((label, slot) => <SlotPicker key={label} tool={tool} slot={slot} label={label} onFill={onFill} onPick={onPick} />)}
+    </Box>
   );
 };
 

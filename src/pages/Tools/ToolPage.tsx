@@ -1,17 +1,15 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link as RouterLink, useParams } from 'react-router-dom';
-import { Alert, Box, Button, Chip, CircularProgress, MenuItem, Paper, Slider, Stack, TextField, Typography } from '@mui/material';
-import { hasCoinFill, type FillSuccess } from '../../tools/autofill';
+import { Alert, Box, Button, Chip, MenuItem, Paper, Slider, Stack, TextField, Typography } from '@mui/material';
+import { hasCoinFill, templateLabels, type FillSuccess } from '../../tools/autofill';
 import { FREE_COMPUTE } from '../../tools/free';
 import { findTool } from '../../tools/definitions';
 import type { ToolField, ToolInputs, ToolMeta, ToolResult } from '../../tools/types';
-import { ProAccessError, runProTool } from '../../utils/pro';
 import { CoinPicker, TrackerFiller } from './ToolFillers';
 import { SavedRuns } from './SavedRuns';
 import { ToolResultView } from './ToolResultView';
 import { clearSession, defaultsOf, encodeShare, headlineOf, loadRuns, loadSession, saveRuns, saveSession, type SavedRun } from './toolState';
 
-const PRO_DEBOUNCE_MS = 700;
 
 const toNumbers = (inputs: Record<string, string>): ToolInputs =>
   Object.fromEntries(Object.entries(inputs).map(([key, text]) => [key, text.trim() === '' ? Number.NaN : Number(text)]));
@@ -34,20 +32,6 @@ const sectionsOf = (fields: ToolField[]): FieldSection[] => {
   });
   return sections;
 };
-
-const LockedPanel: React.FC<{ tool: ToolMeta; signedOut: boolean }> = ({ tool, signedOut }) => (
-  <Paper variant="outlined" sx={{ p: { xs: 2.5, md: 3.5 } }}>
-    <Chip size="small" color="secondary" label="Pro" sx={{ mb: 1.5 }} />
-    <Typography variant="h6" fontWeight={600}>{signedOut ? 'Sign in to use this tool' : 'Unlock Pro to use this tool'}</Typography>
-    <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, mb: 2 }}>
-      One payment unlocks every Pro tool for a year, on any device.
-    </Typography>
-    <Stack component="ul" spacing={1} sx={{ m: 0, mb: 3, pl: 2.5 }}>
-      {(tool.highlights ?? []).map((line) => <Typography component="li" key={line} variant="body2">{line}</Typography>)}
-    </Stack>
-    <Button variant="contained" component={RouterLink} to="/home">{signedOut ? 'Go to Home to sign in' : 'Unlock Pro'}</Button>
-  </Paper>
-);
 
 interface FieldInputProps {
   field: ToolField;
@@ -102,45 +86,19 @@ const ToolWorkspace: React.FC<{ tool: ToolMeta }> = ({ tool }) => {
   const [inputs, setInputs] = useState<Record<string, string>>(initial.inputs);
   const [labels, setLabels] = useState<Record<string, string>>(initial.labels);
   const [runs, setRuns] = useState<SavedRun[]>(() => loadRuns(tool.id));
-  const [proResult, setProResult] = useState<ToolResult | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [locked, setLocked] = useState<'signed-out' | 'no-pro' | null>(null);
-  const [busy, setBusy] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
-  const latest = useRef(0);
+  const [coinSymbols, setCoinSymbols] = useState<string[]>([]);
+
+  const coinLabels = useMemo(() => templateLabels(tool, coinSymbols), [tool, coinSymbols]);
 
   const freeResult = useMemo<ToolResult | null>(() => {
-    if (tool.paid) return null;
     const compute = FREE_COMPUTE[tool.id];
-    return compute ? compute(toNumbers(inputs)) : null;
-  }, [tool, inputs]);
+    return compute ? compute(toNumbers(inputs), coinSymbols) : null;
+  }, [tool, inputs, coinSymbols]);
 
   useEffect(() => { saveSession(tool.id, { inputs, labels }); }, [tool.id, inputs, labels]);
 
-  useEffect(() => {
-    if (!tool.paid) return undefined;
-    const ticket = latest.current + 1;
-    latest.current = ticket;
-    const timer = window.setTimeout(async () => {
-      setBusy(true);
-      try {
-        const output = await runProTool(tool.id, toNumbers(inputs));
-        if (latest.current !== ticket) return;
-        setProResult(output);
-        setError(null);
-        setLocked(null);
-      } catch (err) {
-        if (latest.current !== ticket) return;
-        if (err instanceof ProAccessError) setLocked(err.status === 401 ? 'signed-out' : 'no-pro');
-        else setError(err instanceof Error ? err.message : 'The tool could not run.');
-      } finally {
-        if (latest.current === ticket) setBusy(false);
-      }
-    }, PRO_DEBOUNCE_MS);
-    return () => window.clearTimeout(timer);
-  }, [tool, inputs]);
-
-  const result = tool.paid ? proResult : freeResult;
+  const result = freeResult;
   const current = result ? headlineOf(result) : null;
 
   const setField = (name: string, text: string) => setInputs((prev) => ({ ...prev, [name]: text }));
@@ -198,8 +156,6 @@ const ToolWorkspace: React.FC<{ tool: ToolMeta }> = ({ tool }) => {
         <RouterLink to="/home">Home</RouterLink>
         <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 1 }}>
           <Typography variant="h5" fontWeight={600}>{tool.name}</Typography>
-          <Chip size="small" label={tool.paid ? 'Pro' : 'Free'} color={tool.paid ? 'secondary' : 'default'} />
-          {busy && <CircularProgress size={16} />}
         </Stack>
         <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 820 }}>{tool.description}</Typography>
       </Box>
@@ -208,7 +164,7 @@ const ToolWorkspace: React.FC<{ tool: ToolMeta }> = ({ tool }) => {
         <Stack spacing={3}>
           {(hasCoinFill(tool) || tool.tracker || (tool.presets && tool.presets.length > 0)) && (
             <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', alignItems: 'start' }}>
-              {hasCoinFill(tool) && <CoinPicker tool={tool} onFill={applyNumbers} />}
+              {hasCoinFill(tool) && <CoinPicker tool={tool} onFill={applyNumbers} onPick={(slot, coin) => setCoinSymbols((prev) => { const next = [...prev]; next[slot] = coin ? coin.symbol.toUpperCase() : ''; return next; })} />}
               {tool.tracker && <TrackerFiller tool={tool} onFill={applyFill} />}
               {tool.presets && tool.presets.length > 0 && (
                 <Box>
@@ -228,7 +184,7 @@ const ToolWorkspace: React.FC<{ tool: ToolMeta }> = ({ tool }) => {
               {section.title && <Typography variant="subtitle2" fontWeight={600} sx={{ mb: 1.5 }}>{section.title}</Typography>}
               <Box sx={{ display: 'grid', gap: 2.5, columnGap: 3, gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))' }}>
                 {section.fields.map((field) => (
-                  <FieldInput key={field.name} field={field} label={labels[field.name] ?? field.label} text={inputs[field.name] ?? ''} onChange={(text) => setField(field.name, text)} />
+                  <FieldInput key={field.name} field={field} label={labels[field.name] ?? coinLabels[field.name] ?? field.label} text={inputs[field.name] ?? ''} onChange={(text) => setField(field.name, text)} />
                 ))}
               </Box>
             </Box>
@@ -244,11 +200,9 @@ const ToolWorkspace: React.FC<{ tool: ToolMeta }> = ({ tool }) => {
       <SavedRuns runs={runs} current={current} onSave={saveRun} onLoad={loadRun} onDelete={deleteRun} />
 
       <Box>
-        {locked && <LockedPanel tool={tool} signedOut={locked === 'signed-out'} />}
-        {!locked && error && <Alert severity="error">{error}</Alert>}
-        {!locked && !error && result && <ToolResultView title={tool.name} result={result} />}
-        {!locked && !error && !result && !busy && !tool.paid && <Alert severity="info">Check your inputs. Some values are missing or out of range.</Alert>}
-        {!locked && !error && !result && tool.paid && busy && <Typography color="text.secondary">Running…</Typography>}
+        {result
+          ? <ToolResultView title={tool.name} result={result} />
+          : <Alert severity="info">Check your inputs. Some values are missing or out of range.</Alert>}
       </Box>
     </Stack>
   );

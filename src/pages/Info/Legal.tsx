@@ -17,9 +17,8 @@ const PRIVACY: Doc = {
   updated: UPDATED,
   sections: [
     { id: 'collect', title: 'What we collect', body: <>
-      <p>Accounts are optional. If you sign up, we collect the email address and password you choose, which are handled by Supabase Auth. We do not ask for your name.</p>
-      <p>The tracker stores the entries you add (coin, buy or sell, amount, price and date). Without an account, entries stay in your browser’s local storage on your device. With an account, your entries are also saved to your account so they sync across your devices.</p>
-      <p>When you buy Pro, we record the payment reference and the access expiry date against your account. We do not store your card or bank details.</p>
+      <p>There are no accounts. We do not ask for your name, email address or any other personal details.</p>
+      <p>The tracker stores the entries you add (coin, buy or sell, amount, price and date) in your browser’s local storage on your device. They are not sent to us.</p>
     </> },
     { id: 'prices', title: 'Price requests', body: <>
       <p>To show prices, your browser requests market data from CoinGecko’s public API. Those requests contain only the coin and currency being asked for. Your entries are not sent with them.</p>
@@ -30,16 +29,14 @@ const PRIVACY: Doc = {
     { id: 'share', title: 'Who we share it with', body: <>
       <p>We do not sell your data. The services Meridianfi relies on each handle part of it under their own privacy policies:</p>
       <ul>
-        <li><strong>Supabase</strong> stores your account and, if you use sync, your tracker entries and Pro record.</li>
-        <li><strong>Paystack</strong> processes Pro payments. It handles your payment details, not Meridianfi.</li>
         <li><strong>CoinGecko</strong> receives price requests, which contain only the coin and currency asked for.</li>
       </ul>
     </> },
     { id: 'storage', title: 'Cookies and storage', body: <>
-      <p>Meridianfi uses local storage to remember your entries, theme and any Pro payment that is still being confirmed. When you are signed in, your browser also keeps a session token so you stay logged in. Meridianfi does not set tracking cookies.</p>
+      <p>Meridianfi uses local storage to remember your entries and theme. Meridianfi does not set tracking cookies.</p>
     </> },
     { id: 'control', title: 'Your control', body: <>
-      <p>You can delete individual entries from the tracker’s history, and sign out at any time. Clearing this site’s data in your browser removes what is stored on that device, but not what is saved to your account. To delete your account, use Delete account on the Home page. This removes your account, the entries synced to it and your Pro access. Payment records are kept by Paystack under its own rules.</p>
+      <p>You can delete individual entries from the tracker’s history. Clearing this site’s data in your browser removes everything stored on that device.</p>
     </> },
     { id: 'changes', title: 'Changes to this policy', body: <>
       <p>If this policy changes, the date at the top changes with it.</p>
@@ -64,10 +61,6 @@ const TERMS: Doc = {
     </> },
     { id: 'prices', title: 'Prices', body: <>
       <p>Prices come from third-party sources and can be delayed, incomplete or wrong. Do not rely on them alone for trading or tax decisions.</p>
-    </> },
-    { id: 'pro', title: 'Pro access and payments', body: <>
-      <p>Pro is a one-year pass to the Pro tools, paid once through Paystack. Paystack handles your payment details, and Meridianfi does not see or store them.</p>
-      <p>Access starts when our server confirms with Paystack that the payment succeeded. It lasts for one year from that point and is linked to your account, so it works on any device while you are signed in. Pro access requires an account.</p>
     </> },
     { id: 'accounts', title: 'Accounts', body: <>
       <p>You are responsible for keeping your password safe and for activity under your account. Tell us if you think someone else has access to it.</p>

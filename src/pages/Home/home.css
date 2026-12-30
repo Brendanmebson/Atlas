@@ -1,0 +1,45 @@
+/* Home: the tools hub. Uses the .ax tokens from atlas-app.css. */
+.hm { display: grid; gap: 28px; max-width: 1180px; padding-top: 8px; }
+.hm h1, .hm h2, .hm p { margin: 0; }
+.hm a { text-decoration: none; }
+
+.hm-hero { padding: 8px 0 4px; }
+.hm-hero__eyebrow { color: var(--muted); font-size: 16px; margin-bottom: 8px !important; overflow-wrap: anywhere; }
+.hm-hero h1 { font-size: clamp(36px, 4.4vw, 60px); line-height: 1.04; letter-spacing: -0.045em; font-weight: 500; }
+.hm-hero__lead { margin-top: 14px !important; max-width: 680px; color: var(--muted); font-size: 17px; line-height: 1.6; }
+
+.hm-start { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.hm-start__card {
+  position: relative; display: grid; gap: 6px; align-content: start; padding: 22px 22px 24px; background: #fff;
+  border: 1px solid var(--line); border-radius: 24px; color: var(--muted); font-size: 14.5px; line-height: 1.5;
+  transition: transform .25s cubic-bezier(.22, 1, .36, 1), border-color .2s ease, box-shadow .25s ease;
+}
+.hm-start__card b { font-size: 19px; font-weight: 500; letter-spacing: -0.02em; color: var(--ink); }
+.hm-start__icon { width: 44px; height: 44px; border-radius: 14px; background: var(--soft); display: grid; place-items: center; color: var(--ink); margin-bottom: 10px; }
+.hm-start__icon svg { width: 20px; height: 20px; }
+.hm-start__go { position: absolute; top: 22px; right: 22px; width: 20px; height: 20px; color: var(--muted); transition: transform .25s ease, color .2s ease; }
+.hm-start__card:hover { transform: translateY(-3px); border-color: var(--ink); box-shadow: 0 20px 36px -26px rgba(0,0,0,.45); }
+.hm-start__card:hover .hm-start__go { transform: translate(3px, -3px); color: var(--ink); }
+
+.hm-group { display: grid; gap: 14px; }
+.hm-group__head { display: flex; align-items: baseline; gap: 12px; }
+.hm-group__head h2 { font-size: 24px; font-weight: 500; letter-spacing: -0.03em; }
+.hm-group__head span { color: var(--muted); font-size: 14px; }
+.hm-tools { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.hm-tool {
+  position: relative; display: grid; gap: 6px; align-content: start; padding: 20px; background: #fff; border: 1px solid var(--line);
+  border-radius: 22px; color: var(--muted); font-size: 14px; line-height: 1.5;
+  transition: transform .25s cubic-bezier(.22, 1, .36, 1), border-color .2s ease, box-shadow .25s ease;
+}
+.hm-tool b { font-size: 17px; font-weight: 500; letter-spacing: -0.02em; color: var(--ink); }
+.hm-tool:hover { transform: translateY(-3px); border-color: var(--ink); box-shadow: 0 18px 32px -24px rgba(0,0,0,.45); }
+
+.hm-danger { display: flex; justify-content: space-between; align-items: center; gap: 24px; flex-wrap: wrap; padding: 24px 28px; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); margin-top: 8px; }
+.hm-danger h2 { font-size: 18px; font-weight: 500; letter-spacing: -0.02em; }
+.hm-danger p { margin-top: 6px !important; max-width: 640px; color: var(--muted); font-size: 14px; line-height: 1.55; }
+.hm .hm-btn-danger { background: #fff; color: var(--red); box-shadow: inset 0 0 0 1px #f3c5c5; }
+.hm .hm-btn-danger:hover { background: #fef2f2; box-shadow: inset 0 0 0 1.5px var(--red); }
+
+@media (max-width: 900px) { .hm-start { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .hm-tools { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .hm-start__card, .hm-tool { transition: none; } .hm-start__card:hover, .hm-tool:hover { transform: none; } }

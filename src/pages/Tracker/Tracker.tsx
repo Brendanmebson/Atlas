@@ -13,8 +13,6 @@ import {
   type TrackerTxType,
 } from '../../utils/tracker';
 import { loadEntries, saveEntries } from '../../utils/trackerStorage';
-import { fetchRemoteEntries, mergeEntries, pushRemoteEntries } from '../../utils/trackerSync';
-import { useAuth } from '../../contexts/AuthContext';
 import '../../styles/print.css';
 
 const percent = (value: number): string => `${value >= 0 ? '+' : ''}${value.toFixed(2)}%`;
@@ -41,11 +39,6 @@ const Tracker: React.FC = () => {
   const [entries, setEntries] = useState<TrackerEntry[]>(loadEntries);
   const [form, setForm] = useState<FormState>(emptyForm);
   const [formError, setFormError] = useState<string | null>(null);
-  const { user } = useAuth();
-  const userId = user?.id ?? null;
-  // Syncing starts only after the saved entries are merged in, so an empty local list can't overwrite the cloud copy.
-  const [syncedUserId, setSyncedUserId] = useState<string | null>(null);
-  const [syncError, setSyncError] = useState<string | null>(null);
 
   // Entries and totals are stored in USD. The currency only changes how amounts are shown.
   const money = (usd: number, digits = 2): string => formatCurrency(toCurrency(usd, currency), currency, digits);
@@ -55,33 +48,6 @@ const Tracker: React.FC = () => {
     saveEntries(entries);
   }, [entries]);
 
-  // Signed in: merge the cloud copy into this browser's entries.
-  useEffect(() => {
-    if (!userId) {
-      setSyncedUserId(null);
-      return undefined;
-    }
-    let cancelled = false;
-    fetchRemoteEntries(userId)
-      .then((remote) => {
-        if (cancelled) return;
-        setEntries((prev) => mergeEntries(prev, remote));
-        setSyncedUserId(userId);
-        setSyncError(null);
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) setSyncError(err instanceof Error ? err.message : 'Could not load your synced entries.');
-      });
-    return () => { cancelled = true; };
-  }, [userId]);
-
-  // Signed in and merged: push every change to the account.
-  useEffect(() => {
-    if (!userId || syncedUserId !== userId) return;
-    pushRemoteEntries(userId, entries)
-      .then(() => setSyncError(null))
-      .catch((err: unknown) => setSyncError(err instanceof Error ? err.message : 'Could not save your entries to your account.'));
-  }, [entries, userId, syncedUserId]);
 
   const quoteFor = (coinId: string) => {
     const coin = coins.find((item) => item.id === coinId);
@@ -144,7 +110,7 @@ const Tracker: React.FC = () => {
         <Box>
           <Typography variant="h5" fontWeight={600}>Portfolio Tracker</Typography>
           <Typography variant="body2" color="text.secondary">
-            Record your buys and sells. {userId ? 'Entries sync to your account.' : 'Entries are saved in this browser. Log in to sync them across devices.'} Prices refresh every minute
+            Record your buys and sells. Entries are saved in this browser. Prices refresh every minute
             {lastUpdated ? ` (updated ${lastUpdated.toLocaleTimeString()})` : ''}.
           </Typography>
         </Box>
@@ -159,7 +125,6 @@ const Tracker: React.FC = () => {
       </Stack>
 
       {error && <Alert severity="warning" className="tracker-noprint">Live prices unavailable: {error}. <Button size="small" onClick={() => refreshData()}>Retry</Button></Alert>}
-      {syncError && <Alert severity="error" className="tracker-noprint">Sync problem: {syncError}</Alert>}
       {hasUnpricedHoldings && !error && !loading && (
         <Alert severity="info">Some holdings have no live price yet and are valued at cost.</Alert>
       )}

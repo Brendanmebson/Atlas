@@ -11,9 +11,8 @@ import {
 import { cryptoService } from '../../services/cryptoService';
 import { ChainMapIcon, LedgerRingIcon, SignalIcon, SmartRouteIcon, YieldIcon } from './FeatureIcons';
 import HowItWorksFlow from './HowItWorks';
-import atlasLogo from '../../assets/meridianfi-dark.svg';
+import atlasLogo from '../../assets/meridianfi-logo.png';
 import { TOOLS } from '../../tools/definitions';
-import { PRO_PRICE_LABEL } from '../../utils/pro';
 import './landing.css';
 
 /* ───────────── Data ───────────── */
@@ -41,7 +40,7 @@ const SECTIONS = [
   { id: 'features', label: 'Features' },
   { id: 'tools', label: 'Tools' },
   { id: 'markets', label: 'Markets' },
-  { id: 'pricing', label: 'Pricing' },
+  { id: 'pricing', label: 'Free' },
   { id: 'security', label: 'Security' },
 ] as const;
 
@@ -83,7 +82,7 @@ const FEATURES = [
   { title: 'Live prices', body: 'Prices refresh about once a minute from CoinGecko, so your totals stay current while the page is open.', icon: <SmartRouteIcon />, tone: 'var(--ink)', image: IMAGES.laptop, span: 'c-5' },
   { title: 'Gains you can read', body: 'See the profit or loss on what you still hold, and the profit or loss you have locked in from sales.', icon: <SignalIcon />, tone: '#fff', span: 'c-4', dark: true, chips: ['Unrealized', 'Realized', '24h change'] },
   { title: 'Top 100 coins', body: 'The market table shows the largest coins with price and 24h change. Log an entry for any of the top 100 to follow it.', icon: <YieldIcon />, tone: 'var(--ink)', image: IMAGES.coins, span: 'c-4' },
-  { title: 'Use it your way', body: 'Start without an account and your entries stay in this browser. Sign up to sync them across devices.', icon: <ChainMapIcon />, tone: '#fff', span: 'c-4', accent: true, big: 'Optional sign-up' },
+  { title: 'Use it your way', body: 'No account needed. Your entries stay in this browser, on your device.', icon: <ChainMapIcon />, tone: '#fff', span: 'c-4', accent: true, big: 'No sign-up' },
 ];
 
 const SECURITY = [
@@ -98,19 +97,17 @@ const USE_CASES = [
   { title: 'Anyone with several wallets', body: 'One list for everything, instead of checking each account separately.' },
 ];
 
-const FREE_TOOLS = TOOLS.filter((t) => !t.paid);
-const PRO_TOOLS = TOOLS.filter((t) => t.paid);
+const FREE_TOOLS = TOOLS;
 const TOOL_CATEGORIES = [...new Set(FREE_TOOLS.map((t) => t.category))].map((category) => ({
   category,
   names: FREE_TOOLS.filter((t) => t.category === category).map((t) => t.name),
 }));
 
 const FAQS = [
-  { q: 'Is Meridianfi free?', a: `The tracker and ${FREE_TOOLS.length} calculators are free. ${PRO_TOOLS.length} advanced tools are Pro, a one-time payment for one year of access.` },
-  { q: 'Do I need an account?', a: 'No. The tracker works in your browser. Sign up to sync your entries across devices and to use Pro on any device.' },
-  { q: 'How do I get Pro?', a: 'Create an account, then open Home and pay once through Paystack. Access starts when the payment is confirmed and lasts one year.' },
+  { q: 'Is Meridianfi free?', a: `Yes. The tracker and all ${FREE_TOOLS.length} calculators are free, with nothing to unlock and no payment.` },
+  { q: 'Do I need an account?', a: 'No. There are no accounts. The tracker and every calculator work in your browser.' },
   { q: 'Can Meridianfi trade or move my coins?', a: 'No. Meridianfi records the buys and sells you enter. It does not place orders, connect to exchanges, or hold funds.' },
-  { q: 'What happens if I switch devices or clear my browser?', a: 'Without an account, entries stay in one browser and clearing site data deletes them. With an account, log in on the new device to get them back.' },
+  { q: 'What happens if I switch devices or clear my browser?', a: 'Entries stay in one browser on one device, and clearing site data deletes them. Another device or browser starts empty.' },
   { q: 'Where do prices come from?', a: 'CoinGecko’s public API. Prices refresh about once a minute and can differ from the price on the exchange you use.' },
 ];
 
@@ -340,8 +337,7 @@ export const Nav: React.FC<{ active: SectionId | null; scrolled: boolean; onPick
         </nav>
 
         <div className="lp-nav__actions">
-          <Link className="lp-btn lp-btn--outline lp-btn--sm" to="/login">Log in</Link>
-          <Link className="lp-btn lp-btn--dark lp-btn--sm" to="/signup">Sign up</Link>
+          <Link className="lp-btn lp-btn--dark lp-btn--sm" to="/tracker">Open dashboard</Link>
           <button className="lp-burger" aria-label="Open menu" aria-expanded={open} onClick={() => setOpen(true)}>
             <FiMenu size={20} />
           </button>
@@ -367,8 +363,7 @@ export const Nav: React.FC<{ active: SectionId | null; scrolled: boolean; onPick
                 <button className="lp-burger" style={{ display: 'inline-flex' }} aria-label="Close menu" onClick={() => setOpen(false)}><FiX size={20} /></button>
               </div>
               <div className="lp-drawer__cta">
-                <Link className="lp-btn lp-btn--outline lp-btn--sm lp-btn--block" to="/login" onClick={() => setOpen(false)}>Log in</Link>
-                <Link className="lp-btn lp-btn--dark lp-btn--sm lp-btn--block" to="/signup" onClick={() => setOpen(false)}>Sign up</Link>
+                <Link className="lp-btn lp-btn--dark lp-btn--sm lp-btn--block" to="/tracker" onClick={() => setOpen(false)}>Open dashboard</Link>
               </div>
               <div className="lp-drawer__links">
                 {SECTIONS.map((s) => (
@@ -548,9 +543,9 @@ const Tools: React.FC = () => (
     <div className="lp-container">
       <motion.div className="lp-head" {...reveal}>
         <div>
-          <h2 className="lp-h2">{FREE_TOOLS.length} free calculators, and {PRO_TOOLS.length} for Pro.</h2>
+          <h2 className="lp-h2">{FREE_TOOLS.length} free calculators.</h2>
         </div>
-        <p className="lp-sub">Calculators for the numbers around your coins: position size, break-even, staking yield, conversions and more. The free tools run in your browser. Pro tools are calculated on our server after you sign in.</p>
+        <p className="lp-sub">Calculators for the numbers around your coins: position size, break-even, staking yield, conversions and more. Every tool is free and runs in your browser.</p>
       </motion.div>
       <div className="lp-quotes">
         {TOOL_CATEGORIES.map((c, i) => (
@@ -559,10 +554,6 @@ const Tools: React.FC = () => (
             <p>{c.names.join(', ')}</p>
           </motion.figure>
         ))}
-        <motion.figure className="lp-quote" style={{ margin: 0 }} {...reveal} transition={{ ...reveal.transition, delay: TOOL_CATEGORIES.length * 0.06 }}>
-          <h4>Pro</h4>
-          <p>{PRO_TOOLS.map((t) => t.name).join(', ')}</p>
-        </motion.figure>
       </div>
     </div>
   </section>
@@ -657,9 +648,9 @@ const Pricing: React.FC = () => (
     <div className="lp-container">
       <motion.div className="lp-head" {...reveal}>
         <div>
-          <h2 className="lp-h2">Free tracker, Pro tools.</h2>
+          <h2 className="lp-h2">Everything is free.</h2>
         </div>
-        <p className="lp-sub">The tracker and the free calculators cost nothing. Sign up to sync your tracker across devices. Pro is a one-time payment that unlocks the advanced tools for a year.</p>
+        <p className="lp-sub">The tracker and every calculator cost nothing, from the simple converters to the advanced simulators.</p>
       </motion.div>
       <div className="lp-plans">
         <motion.div className="lp-plan" {...reveal}>
@@ -681,17 +672,17 @@ const Pricing: React.FC = () => (
         </motion.div>
         <motion.div className="lp-plan lp-plan--featured" {...reveal} transition={{ ...reveal.transition, delay: 0.08 }}>
           <div className="lp-plan__top">
-            <span className="lp-plan__name">Pro</span>
-            <span className="lp-plan__tag">One year</span>
+            <span className="lp-plan__name">Tools</span>
+            <span className="lp-plan__tag">Free</span>
           </div>
           <div className="lp-plan__price">
-            <span>{PRO_PRICE_LABEL}</span>
-            <small>once</small>
+            <span>$0</span>
+            <small>/ free</small>
           </div>
-          <p className="lp-plan__desc">Seven in-depth tools with charts and tables: tax-lot optimizer, liquidity pool simulator, scenario planner, rebalancer, long-term planner, exchange cost comparison and a DCA risk simulator. Needs an account.</p>
-          <Link className="lp-btn lp-btn--block lp-btn--light" to="/home">Get Pro on Home <FiArrowRight /></Link>
+          <p className="lp-plan__desc">{FREE_TOOLS.length} calculators with charts and tables, from position size and break-even to the tax-lot optimizer, liquidity pool simulator, scenario planner and DCA risk simulator.</p>
+          <Link className="lp-btn lp-btn--block lp-btn--light" to="/home">Browse the tools <FiArrowRight /></Link>
           <ul>
-            {[...PRO_TOOLS.map((t) => t.name), 'Works on any device while signed in'].map((f) => (
+            {['Every tool unlocked, no payment', 'Runs in your browser, nothing is sent away', 'Charts, tables and plain-language takeaways', 'Fill inputs from a coin or from your tracker'].map((f) => (
               <li key={f}><FiCheck />{f}</li>
             ))}
           </ul>
@@ -714,7 +705,7 @@ const Security: React.FC = () => (
       </motion.div>
       <motion.div {...reveal}>
         <h2 className="lp-h2">Your data, and where it lives.</h2>
-        <p className="lp-sub">Without an account, entries stay in your browser. With one, they are saved to our database at Supabase so you can sync them. Meridianfi never holds coins, never asks for wallet keys, and does not connect to exchanges.</p>
+        <p className="lp-sub">Entries stay in your browser and are never sent to a server. Meridianfi never holds coins, never asks for wallet keys, and does not connect to exchanges.</p>
         <div className="lp-sec__list">
           {SECURITY.map((s) => (
             <div key={s.title} className="lp-sec__item">
@@ -810,7 +801,7 @@ export const Footer: React.FC = () => {
         <div className="lp-footer__grid">
           <div>
             <span className="lp-logo"><img src={atlasLogo} alt="" />Meridianfi</span>
-            <p className="lp-sub" style={{ fontSize: 17, marginTop: 16 }}>A free crypto portfolio tracker. Use it without an account, or sign up to sync.</p>
+            <p className="lp-sub" style={{ fontSize: 17, marginTop: 16 }}>A free crypto portfolio tracker. No account needed.</p>
           </div>
           <div>
             <h5>Product</h5>

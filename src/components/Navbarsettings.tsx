@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { useTheme } from '../contexts/ThemeContext';
-import atlasDarkLogo from '../assets/meridianfi-dark.svg';
-import atlasWhiteLogo from '../assets/meridianfi-white.svg';
+import atlasDarkLogo from '../assets/meridianfi-logo.png';
+import atlasWhiteLogo from '../assets/meridianfi-logo.png';
 import {
   AppBar,
   Toolbar,

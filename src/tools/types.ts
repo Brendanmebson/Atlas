@@ -56,7 +56,8 @@ export interface ToolResult {
 
 export type ToolInputs = Record<string, number>;
 
-export type ToolCompute = (inputs: ToolInputs) => ToolResult | null;
+/** `coins` holds the symbols of the coins picked in each picker slot, when the tool has more than one. */
+export type ToolCompute = (inputs: ToolInputs, coins?: string[]) => ToolResult | null;
 
 export type ToolCategory = 'Position and risk' | 'Returns' | 'Staking and yield' | 'Converters' | 'Market' | 'Advanced';
 
@@ -75,10 +76,10 @@ export interface ToolField {
   /** Adds a slider between these two values, so the result can be explored by dragging. */
   range?: [number, number];
   /** Filled from the coin picked in "Start from a coin". `scale` multiplies it, for example 0.9 for a stop 10% below the price. */
-  fill?: { source: CoinSource; scale?: number };
+  fill?: { source: CoinSource; scale?: number; slot?: number };
 }
 
-export type CoinSource = 'price' | 'circulating' | 'totalSupply' | 'marketCap';
+export type CoinSource = 'price' | 'circulating' | 'totalSupply' | 'marketCap' | 'marketTotal';
 
 /** Which of the user's tracker data a tool can import. */
 export type TrackerFillKind = 'lots' | 'holdings' | 'position' | 'start-value' | 'trading-pattern';
@@ -93,11 +94,12 @@ export interface ToolMeta {
   name: string;
   category: ToolCategory;
   description: string;
-  paid: boolean;
   fields: ToolField[];
+  /** Labels for the coin pickers, one per slot, when a tool compares several coins. */
+  coinSlots?: string[];
+  /** Field label templates. `{0}` and `{1}` become the symbols picked in slot 0 and 1; used once every slot it names is picked. */
+  labelTemplates?: Record<string, string>;
   tracker?: TrackerFillKind;
   /** One-click example inputs. */
   presets?: ToolPreset[];
-  /** What a Pro tool gives you, shown to people who have not unlocked it. */
-  highlights?: string[];
 }

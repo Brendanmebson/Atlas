@@ -22,16 +22,3 @@ create policy "Users update their own tracker entries"
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
 
--- Pro access, one row per user. Only the server writes this table (it uses the service role key),
--- so users can read their own row but cannot grant themselves access.
-create table if not exists public.pro_access (
-  user_id uuid primary key references auth.users (id) on delete cascade,
-  reference text not null unique,
-  expires_at timestamptz not null
-);
-
-alter table public.pro_access enable row level security;
-
-create policy "Users read their own Pro access"
-  on public.pro_access for select
-  using (auth.uid() = user_id);

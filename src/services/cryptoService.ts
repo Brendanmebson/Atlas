@@ -18,7 +18,14 @@ export class CryptoService {
 
   async getMarketData(currency = 'usd', perPage = 100) {
     const url = `${BASE_URL}/coins/markets?vs_currency=${currency}&order=market_cap_desc&per_page=${perPage}&page=1&sparkline=false&price_change_percentage=7d`;
-    return this.fetchWithRetry(url);
+    const coins: any[] = await this.fetchWithRetry(url);
+    // CoinGecko sends null for numbers it does not have (a new coin has no 24h change yet).
+    const NUMERIC = ['current_price', 'market_cap', 'market_cap_rank', 'price_change_percentage_24h', 'price_change_percentage_7d_in_currency', 'total_volume', 'high_24h', 'low_24h', 'circulating_supply', 'total_supply', 'ath', 'ath_change_percentage'];
+    return coins.map((coin) => {
+      const clean = { ...coin };
+      NUMERIC.forEach((key) => { if (typeof clean[key] !== 'number' || !Number.isFinite(clean[key])) clean[key] = 0; });
+      return clean;
+    });
   }
 
   async getCoinDetails(coinId: string) {

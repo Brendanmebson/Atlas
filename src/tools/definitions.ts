@@ -1,10 +1,10 @@
 import type { ToolMeta } from './types';
 
 // Tool descriptions and inputs. The formulas live in free.ts (browser) and
-// server/paidTools.ts (server only), so paid formulas never ship to the browser.
+// advanced.ts. All of them run in the browser.
 export const TOOLS: ToolMeta[] = [
   {
-    id: 'dca', name: 'Dollar-cost averaging', category: 'Returns', paid: false,
+    id: 'dca', name: 'Dollar-cost averaging', category: 'Returns',
     description: 'See what regular buys add up to, with an optional growth rate.',
     fields: [
       { name: 'perPeriod', label: 'Amount per month', defaultValue: 100, min: 0 },
@@ -13,7 +13,7 @@ export const TOOLS: ToolMeta[] = [
     ],
   },
   {
-    id: 'pnl', name: 'Profit and loss', category: 'Returns', paid: false,
+    id: 'pnl', name: 'Profit and loss', category: 'Returns',
     description: 'The result of one trade, after fees on both sides.',
     fields: [
       { name: 'buyPrice', label: 'Buy price', defaultValue: 100, min: 0 },
@@ -23,7 +23,7 @@ export const TOOLS: ToolMeta[] = [
     ],
   },
   {
-    id: 'position-size', name: 'Position size', category: 'Position and risk', paid: false,
+    id: 'position-size', name: 'Position size', category: 'Position and risk',
     description: 'Size a trade so that hitting your stop loses only the amount you chose to risk.',
     fields: [
       { name: 'accountSize', label: 'Account size', defaultValue: 10000, min: 0 },
@@ -33,7 +33,7 @@ export const TOOLS: ToolMeta[] = [
     ],
   },
   {
-    id: 'break-even', name: 'Break-even price', category: 'Position and risk', paid: false,
+    id: 'break-even', name: 'Break-even price', category: 'Position and risk',
     description: 'The sell price you need to cover the fees on a buy and a sell.',
     fields: [
       { name: 'buyPrice', label: 'Buy price', defaultValue: 100, min: 0, fill: { source: 'price' } },
@@ -41,7 +41,7 @@ export const TOOLS: ToolMeta[] = [
     ],
   },
   {
-    id: 'risk-reward', name: 'Risk to reward', category: 'Position and risk', paid: false,
+    id: 'risk-reward', name: 'Risk to reward', category: 'Position and risk',
     description: 'Compare how much a trade risks against how much it could gain.',
     fields: [
       { name: 'entry', label: 'Entry price', defaultValue: 50, min: 0, fill: { source: 'price' } },
@@ -50,7 +50,7 @@ export const TOOLS: ToolMeta[] = [
     ],
   },
   {
-    id: 'liquidation-price', name: 'Liquidation price (estimate)', category: 'Position and risk', paid: false,
+    id: 'liquidation-price', name: 'Liquidation price (estimate)', category: 'Position and risk',
     description: 'Roughly where a leveraged position would be closed. Ignores fees and funding.',
     fields: [
       { name: 'entry', label: 'Entry price', defaultValue: 100, min: 0, fill: { source: 'price' } },
@@ -60,14 +60,14 @@ export const TOOLS: ToolMeta[] = [
     ],
   },
   {
-    id: 'recovery-needed', name: 'Gain needed to recover', category: 'Position and risk', paid: false,
+    id: 'recovery-needed', name: 'Gain needed to recover', category: 'Position and risk',
     description: 'How much a holding must rise to get back to where it was after a fall.',
     fields: [
       { name: 'lossPct', label: 'Loss so far (%)', defaultValue: 50, min: 0, range: [1, 99] },
     ],
   },
   {
-    id: 'roi', name: 'Return on investment', category: 'Returns', paid: false,
+    id: 'roi', name: 'Return on investment', category: 'Returns',
     description: 'Gain and ROI from what you paid and what it is worth now.',
     fields: [
       { name: 'invested', label: 'Amount invested', defaultValue: 1000, min: 0 },
@@ -75,7 +75,7 @@ export const TOOLS: ToolMeta[] = [
     ],
   },
   {
-    id: 'compound-growth', name: 'Compound growth', category: 'Returns', paid: false,
+    id: 'compound-growth', name: 'Compound growth', category: 'Returns',
     description: 'What a lump sum grows to with compounding.',
     fields: [
       { name: 'principal', label: 'Starting amount', defaultValue: 1000, min: 0 },
@@ -85,7 +85,7 @@ export const TOOLS: ToolMeta[] = [
     ],
   },
   {
-    id: 'apr-to-apy', name: 'APR to APY', category: 'Staking and yield', paid: false,
+    id: 'apr-to-apy', name: 'APR to APY', category: 'Staking and yield',
     description: 'Convert a stated yearly rate into the effective yearly rate once compounding is counted.',
     fields: [
       { name: 'aprPct', label: 'APR (%)', defaultValue: 12, range: [0, 100] },
@@ -93,7 +93,7 @@ export const TOOLS: ToolMeta[] = [
     ],
   },
   {
-    id: 'staking-rewards', name: 'Staking rewards', category: 'Staking and yield', paid: false,
+    id: 'staking-rewards', name: 'Staking rewards', category: 'Staking and yield',
     description: 'Estimate rewards from a staked amount at a fixed yearly rate (simple, not compounded).',
     fields: [
       { name: 'amount', label: 'Amount staked (coins)', defaultValue: 10, min: 0 },
@@ -103,16 +103,18 @@ export const TOOLS: ToolMeta[] = [
     ],
   },
   {
-    id: 'coin-to-coin', name: 'Coin to coin', category: 'Converters', paid: false,
+    id: 'coin-to-coin', name: 'Coin to coin', category: 'Converters',
     description: 'How many of one coin you get for another, from their prices.',
     fields: [
       { name: 'amount', label: 'Amount you hold', defaultValue: 1, min: 0 },
-      { name: 'priceFrom', label: 'Price of the coin you hold', defaultValue: 100, min: 0 },
-      { name: 'priceTo', label: 'Price of the coin you want', defaultValue: 20, min: 0 },
+      { name: 'priceFrom', label: 'Price of the coin you hold', defaultValue: 100, min: 0, fill: { source: 'price', slot: 0 } },
+      { name: 'priceTo', label: 'Price of the coin you want', defaultValue: 20, min: 0, fill: { source: 'price', slot: 1 } },
     ],
+    coinSlots: ['Coin you hold', 'Coin you want'],
+    labelTemplates: { amount: 'Amount of {0} you hold', priceFrom: 'Price of {0}', priceTo: 'Price of {1}' },
   },
   {
-    id: 'fiat-to-coin', name: 'Fiat to coin', category: 'Converters', paid: false,
+    id: 'fiat-to-coin', name: 'Fiat to coin', category: 'Converters',
     description: 'How many coins a fiat amount buys after a trading fee.',
     fields: [
       { name: 'fiat', label: 'Amount to spend', defaultValue: 1000, min: 0 },
@@ -121,14 +123,14 @@ export const TOOLS: ToolMeta[] = [
     ],
   },
   {
-    id: 'btc-to-sats', name: 'BTC to sats', category: 'Converters', paid: false,
+    id: 'btc-to-sats', name: 'BTC to sats', category: 'Converters',
     description: 'Convert bitcoin into satoshis (1 BTC = 100,000,000 sats).',
     fields: [
       { name: 'btc', label: 'Amount in BTC', defaultValue: 0.5, min: 0, step: 0.00000001 },
     ],
   },
   {
-    id: 'market-cap', name: 'Market cap and FDV', category: 'Market', paid: false,
+    id: 'market-cap', name: 'Market cap and FDV', category: 'Market',
     description: 'Market cap from circulating supply, and fully diluted value from maximum supply.',
     fields: [
       { name: 'price', label: 'Coin price', defaultValue: 2, min: 0, fill: { source: 'price' } },
@@ -137,31 +139,29 @@ export const TOOLS: ToolMeta[] = [
     ],
   },
   {
-    id: 'market-share', name: 'Market share', category: 'Market', paid: false,
+    id: 'market-share', name: 'Market share', category: 'Market',
     description: 'What share of the total market value one coin makes up.',
+    coinSlots: ['Coin to measure'],
     fields: [
       { name: 'coinCap', label: 'Coin market cap', defaultValue: 1000000, min: 0, fill: { source: 'marketCap' } },
-      { name: 'totalCap', label: 'Total market cap', defaultValue: 100000000, min: 1 },
+      { name: 'totalCap', label: 'Total market cap (a coin pick fills the top 100 combined)', defaultValue: 100000000, min: 1, fill: { source: 'marketTotal' } },
     ],
   },
   {
-    id: 'average-cost', name: 'Average cost of two buys', category: 'Position and risk', paid: false,
+    id: 'average-cost', name: 'Average cost of two buys', category: 'Position and risk',
     description: 'Your average price across two buys at different prices.',
+    coinSlots: ['Coin you are buying (fills the second buy at today’s price)'],
+    labelTemplates: { qty1: 'First buy: amount of {0}', qty2: 'Second buy: amount of {0}' },
     fields: [
       { name: 'qty1', label: 'First buy: amount', defaultValue: 1, min: 0 },
       { name: 'price1', label: 'First buy: price', defaultValue: 100, min: 0 },
       { name: 'qty2', label: 'Second buy: amount', defaultValue: 2, min: 0 },
-      { name: 'price2', label: 'Second buy: price', defaultValue: 130, min: 0 },
+      { name: 'price2', label: 'Second buy: price', defaultValue: 130, min: 0, fill: { source: 'price' } },
     ],
   },
   {
-    id: 'tax-lots', name: 'Tax-lot optimizer', category: 'Advanced', paid: true, tracker: 'lots',
+    id: 'tax-lots', name: 'Tax-lot optimizer', category: 'Advanced', tracker: 'lots',
     description: 'Sell from several purchase lots and see the gain, holding period and estimated tax under FIFO, LIFO, highest-cost-first and average cost.',
-    highlights: [
-      'Compares four cost-basis methods on the same sale, side by side',
-      'Splits gains into short and long term and estimates the tax on each',
-      'Shows which lots each method sells, so you can match your records',
-    ],
     presets: [
       { label: 'Mixed lots, half sold', values: { lot1Qty: 1, lot1Price: 20000, lot1Days: 500, lot2Qty: 1, lot2Price: 60000, lot2Days: 300, lot3Qty: 1, lot3Price: 30000, lot3Days: 90, lot4Qty: 0, lot4Price: 0, lot4Days: 0, sellQty: 1.5, sellPrice: 45000 } },
       { label: 'Selling at a loss', values: { lot1Qty: 2, lot1Price: 60000, lot1Days: 400, lot2Qty: 1, lot2Price: 25000, lot2Days: 100, lot3Qty: 0, lot3Price: 0, lot3Days: 0, lot4Qty: 0, lot4Price: 0, lot4Days: 0, sellQty: 1.5, sellPrice: 40000 } },
@@ -187,17 +187,14 @@ export const TOOLS: ToolMeta[] = [
     ],
   },
   {
-    id: 'liquidity-pool', name: 'Liquidity pool simulator', category: 'Advanced', paid: true,
+    id: 'liquidity-pool', name: 'Liquidity pool simulator', category: 'Advanced',
     description: 'Compare providing liquidity with simply holding: impermanent loss, fee income, the day you break even and the full loss curve.',
-    highlights: [
-      'Impermanent loss measured in money, not just a percentage',
-      'Fee income over time against the loss, with your break-even day',
-      'The full loss curve across price moves, plus the fee rate you would need',
-    ],
     presets: [
       { label: 'Volatile pair, high fees', values: { deposit: 10000, priceChangePct: 150, feeApr: 60, days: 90 } },
       { label: 'Stable pair', values: { deposit: 10000, priceChangePct: 5, feeApr: 8, days: 180 } },
     ],
+    coinSlots: ['Token A', 'Token B'],
+    labelTemplates: { priceChangePct: 'Price change of {0} against {1} (%)' },
     fields: [
       { name: 'deposit', label: 'Total deposited (both sides)', defaultValue: 10000, min: 0, group: 'Your position' },
       { name: 'priceChangePct', label: 'Price change of one token vs the other (%)', defaultValue: 100, min: -99, help: 'Assumes the move happens right after you deposit.', range: [-90, 500] },
@@ -206,13 +203,8 @@ export const TOOLS: ToolMeta[] = [
     ],
   },
   {
-    id: 'scenario-planner', name: 'Scenario and risk planner', category: 'Advanced', paid: true, tracker: 'position',
+    id: 'scenario-planner', name: 'Scenario and risk planner', category: 'Advanced', tracker: 'position',
     description: 'Stress-test a holding: a full ladder of price moves, weighted bear, base and bull outcomes, and the cost of your stop-loss.',
-    highlights: [
-      'A ladder of price moves from -70% to +300% with the gain needed to recover',
-      'Probability-weighted expected value from your own bear, base and bull view',
-      'Stop-loss and target math: what you lose, what you make, reward to risk',
-    ],
     presets: [
       { label: 'Cautious holder', values: { amount: 2, entry: 60000, current: 52000, bearPrice: 30000, bearProb: 30, basePrice: 60000, baseProb: 50, bullPrice: 110000, bullProb: 20, stopPrice: 45000, targetPrice: 90000 } },
     ],
@@ -231,17 +223,14 @@ export const TOOLS: ToolMeta[] = [
     ],
   },
   {
-    id: 'rebalancer', name: 'Portfolio rebalancer', category: 'Advanced', paid: true, tracker: 'holdings',
+    id: 'rebalancer', name: 'Portfolio rebalancer', category: 'Advanced', tracker: 'holdings',
     description: 'Bring up to five holdings back to your target split, by selling and buying or by directing new money only, with fees counted.',
-    highlights: [
-      'Exact buy and sell amounts for up to five holdings',
-      'A buy-only plan that uses new money so you avoid selling',
-      'Drift bands, so you only trade when it is worth the fees',
-    ],
     presets: [
       { label: 'Crypto-heavy drift', values: { value1: 9000, target1: 40, value2: 2500, target2: 25, value3: 1500, target3: 20, value4: 600, target4: 10, value5: 400, target5: 5, newCash: 0, feePct: 0.1, bandPct: 5 } },
       { label: 'Adding new money', values: { value1: 5000, target1: 50, value2: 3000, target2: 30, value3: 2000, target3: 20, value4: 0, target4: 0, value5: 0, target5: 0, newCash: 2000, feePct: 0.1, bandPct: 5 } },
     ],
+    coinSlots: ['Holding 1 coin', 'Holding 2 coin', 'Holding 3 coin', 'Holding 4 coin', 'Holding 5 coin'],
+    labelTemplates: { value1: '{0}: value', target1: '{0}: target (%)', value2: '{1}: value', target2: '{1}: target (%)', value3: '{2}: value', target3: '{2}: target (%)', value4: '{3}: value', target4: '{3}: target (%)', value5: '{4}: value', target5: '{4}: target (%)' },
     fields: [
       { name: 'value1', label: 'Holding 1: value', defaultValue: 5000, min: 0, group: 'Your holdings (value now, then target %)' },
       { name: 'target1', label: 'Holding 1: target (%)', defaultValue: 40, min: 0, max: 100 },
@@ -259,13 +248,8 @@ export const TOOLS: ToolMeta[] = [
     ],
   },
   {
-    id: 'long-term-plan', name: 'Long-term wealth planner', category: 'Advanced', paid: true, tracker: 'start-value',
+    id: 'long-term-plan', name: 'Long-term wealth planner', category: 'Advanced', tracker: 'start-value',
     description: 'Project savings for up to 40 years with low, base and high returns, rising contributions, inflation and a goal.',
-    highlights: [
-      'Three return scenarios on one chart, with your contributions underneath',
-      'Value in today’s money after inflation, year by year',
-      'Tells you the monthly amount needed to reach your goal',
-    ],
     presets: [
       { label: 'Retirement-style', values: { start: 5000, monthly: 400, raisePct: 3, years: 25, lowRate: 3, baseRate: 8, highRate: 12, inflation: 3, goal: 500000 } },
       { label: 'Aggressive crypto', values: { start: 2000, monthly: 300, raisePct: 5, years: 8, lowRate: -5, baseRate: 25, highRate: 60, inflation: 4, goal: 100000 } },
@@ -283,13 +267,8 @@ export const TOOLS: ToolMeta[] = [
     ],
   },
   {
-    id: 'exchange-fees', name: 'Exchange cost comparison', category: 'Advanced', paid: true, tracker: 'trading-pattern',
+    id: 'exchange-fees', name: 'Exchange cost comparison', category: 'Advanced', tracker: 'trading-pattern',
     description: 'The real yearly cost of three exchanges for how you trade: maker and taker fees, spread and withdrawal fees.',
-    highlights: [
-      'Trading fees, spread and withdrawals added up for a full year',
-      'Ranks three exchanges for your own trading pattern',
-      'Shows the volume where the cheapest exchange changes',
-    ],
     presets: [
       { label: 'Active trader', values: { tradesPerMonth: 60, tradeSize: 2000, takerShare: 80, withdrawalsPerMonth: 2, feeMakerA: 0.1, feeTakerA: 0.2, spreadA: 5, withdrawA: 5, feeMakerB: 0.02, feeTakerB: 0.05, spreadB: 8, withdrawB: 15, feeMakerC: 0, feeTakerC: 0.5, spreadC: 20, withdrawC: 0 } },
     ],
@@ -313,13 +292,8 @@ export const TOOLS: ToolMeta[] = [
     ],
   },
   {
-    id: 'dca-simulator', name: 'DCA risk simulator', category: 'Advanced', paid: true,
+    id: 'dca-simulator', name: 'DCA risk simulator', category: 'Advanced',
     description: 'Run 2,000 random price paths for a monthly buying plan and see the range of outcomes, not just one average.',
-    highlights: [
-      'A fan of 10th, 50th and 90th percentile outcomes over time',
-      'Your chance of finishing below what you put in',
-      'How often buying monthly beats investing it all on day one',
-    ],
     presets: [
       { label: 'Bitcoin-like', values: { start: 0, monthly: 300, years: 5, expectedReturn: 40, volatility: 70 } },
       { label: 'Altcoin-like', values: { start: 0, monthly: 300, years: 5, expectedReturn: 40, volatility: 110 } },
@@ -331,6 +305,120 @@ export const TOOLS: ToolMeta[] = [
       { name: 'years', label: 'Years', defaultValue: 5, min: 1, max: 20, step: 1, range: [1, 20] },
       { name: 'expectedReturn', label: 'Expected return (% a year)', defaultValue: 30, min: -90, group: 'The asset', range: [-50, 150] },
       { name: 'volatility', label: 'Volatility (% a year)', defaultValue: 70, min: 1, max: 300, help: 'Bitcoin has often been 50 to 80. Smaller coins run higher.', range: [10, 200] },
+    ],
+  },
+  {
+    id: 'options-greeks', name: 'Options pricer and Greeks', category: 'Advanced',
+    description: 'Price a call or put with Black-Scholes and see delta, gamma, theta, vega and rho, with profit and loss across prices today, halfway and at expiry.',
+    presets: [
+      { label: 'Bitcoin call, 3 months', values: { spot: 100000, strike: 110000, days: 90, volatility: 60, rate: 4, isCall: 1, units: 1, premium: 0 } },
+      { label: 'Protective put, 1 month', values: { spot: 100000, strike: 90000, days: 30, volatility: 55, rate: 4, isCall: 0, units: 1, premium: 0 } },
+    ],
+    fields: [
+      { name: 'isCall', label: 'Option type', defaultValue: 1, options: [{ value: 1, label: 'Call (profits if price rises)' }, { value: 0, label: 'Put (profits if price falls)' }], group: 'The option' },
+      { name: 'spot', label: 'Current price', defaultValue: 100000, min: 0, fill: { source: 'price' } },
+      { name: 'strike', label: 'Strike price', defaultValue: 110000, min: 0, fill: { source: 'price', scale: 1.1 } },
+      { name: 'days', label: 'Days to expiry', defaultValue: 90, min: 1, max: 1500, step: 1, range: [1, 365] },
+      { name: 'volatility', label: 'Volatility (% a year)', defaultValue: 60, min: 1, max: 400, help: 'Use the implied volatility from the market if you have it.', range: [10, 200] },
+      { name: 'rate', label: 'Interest rate (% a year)', defaultValue: 4, range: [0, 15] },
+      { name: 'units', label: 'Units of the coin', defaultValue: 1, min: 0, group: 'Your position' },
+      { name: 'premium', label: 'Premium paid per unit (0 to use the model price)', defaultValue: 0, min: 0 },
+    ],
+  },
+  {
+    id: 'portfolio-risk', name: 'Portfolio risk and diversification', category: 'Advanced', tracker: 'holdings',
+    description: 'Combine three holdings with their volatilities and correlations to see your true portfolio risk, where it comes from and how much you could lose.',
+    presets: [
+      { label: 'Large caps and a small cap', values: { value1: 6000, vol1: 55, ret1: 20, value2: 3000, vol2: 70, ret2: 25, value3: 1000, vol3: 120, ret3: 35, corr12: 0.85, corr13: 0.7, corr23: 0.65, riskFree: 4, months: 12 } },
+      { label: 'Crypto and a stable asset', values: { value1: 5000, vol1: 60, ret1: 20, value2: 3000, vol2: 5, ret2: 4, value3: 2000, vol3: 15, ret3: 7, corr12: 0.05, corr13: 0.25, corr23: 0.1, riskFree: 4, months: 12 } },
+    ],
+    coinSlots: ['Asset A coin', 'Asset B coin', 'Asset C coin'],
+    labelTemplates: { value1: '{0}: current value', vol1: '{0}: volatility (% a year)', ret1: '{0}: expected return (% a year)', value2: '{1}: current value', vol2: '{1}: volatility (% a year)', ret2: '{1}: expected return (% a year)', value3: '{2}: current value', vol3: '{2}: volatility (% a year)', ret3: '{2}: expected return (% a year)', corr12: 'Correlation of {0} and {1}', corr13: 'Correlation of {0} and {2}', corr23: 'Correlation of {1} and {2}' },
+    fields: [
+      { name: 'value1', label: 'A: current value', defaultValue: 6000, min: 0, group: 'Asset A' },
+      { name: 'vol1', label: 'A: volatility (% a year)', defaultValue: 55, min: 1, range: [5, 200] },
+      { name: 'ret1', label: 'A: expected return (% a year)', defaultValue: 20, range: [-30, 100] },
+      { name: 'value2', label: 'B: current value', defaultValue: 3000, min: 0, group: 'Asset B' },
+      { name: 'vol2', label: 'B: volatility (% a year)', defaultValue: 70, min: 1, range: [5, 200] },
+      { name: 'ret2', label: 'B: expected return (% a year)', defaultValue: 25, range: [-30, 100] },
+      { name: 'value3', label: 'C: current value', defaultValue: 1000, min: 0, group: 'Asset C' },
+      { name: 'vol3', label: 'C: volatility (% a year)', defaultValue: 120, min: 1, range: [5, 300] },
+      { name: 'ret3', label: 'C: expected return (% a year)', defaultValue: 35, range: [-30, 150] },
+      { name: 'corr12', label: 'Correlation of A and B', defaultValue: 0.85, min: -1, max: 1, step: 0.05, group: 'How they move together', help: '1 means identical moves, 0 unrelated, -1 opposite.', range: [-1, 1] },
+      { name: 'corr13', label: 'Correlation of A and C', defaultValue: 0.7, min: -1, max: 1, step: 0.05, range: [-1, 1] },
+      { name: 'corr23', label: 'Correlation of B and C', defaultValue: 0.65, min: -1, max: 1, step: 0.05, range: [-1, 1] },
+      { name: 'riskFree', label: 'Risk-free rate (% a year)', defaultValue: 4, group: 'Settings', range: [0, 15] },
+      { name: 'months', label: 'Loss horizon (months)', defaultValue: 12, min: 1, max: 60, step: 1, range: [1, 36] },
+    ],
+  },
+  {
+    id: 'strategy-risk', name: 'Strategy risk-of-ruin simulator', category: 'Advanced',
+    description: 'Simulate 2,000 runs of your trading record to see the range of outcomes, the chance of a deep drawdown and how the Kelly size compares with yours.',
+    presets: [
+      { label: 'Trend follower', values: { winRate: 40, reward: 2.5, riskPct: 1, trades: 200, ruinDrawdown: 30, equity: 10000 } },
+      { label: 'High win rate, small wins', values: { winRate: 70, reward: 0.6, riskPct: 2, trades: 200, ruinDrawdown: 30, equity: 10000 } },
+      { label: 'Over-leveraged', values: { winRate: 50, reward: 1.5, riskPct: 10, trades: 200, ruinDrawdown: 30, equity: 10000 } },
+    ],
+    fields: [
+      { name: 'winRate', label: 'Win rate (%)', defaultValue: 45, min: 1, max: 99, range: [10, 90], group: 'Your record' },
+      { name: 'reward', label: 'Average win, in times what you risk', defaultValue: 2, min: 0, help: 'If you risk 100 and win 200 on average, enter 2.', range: [0.2, 6] },
+      { name: 'riskPct', label: 'Risk per trade (% of account)', defaultValue: 1, min: 0, max: 99, range: [0.1, 15], group: 'Your plan' },
+      { name: 'trades', label: 'Number of trades', defaultValue: 200, min: 10, max: 1000, step: 1, range: [20, 500] },
+      { name: 'ruinDrawdown', label: 'Drawdown that counts as ruin (%)', defaultValue: 30, min: 5, max: 99, range: [10, 90] },
+      { name: 'equity', label: 'Starting account', defaultValue: 10000, min: 0 },
+    ],
+  },
+  {
+    id: 'leverage-sim', name: 'Leveraged position simulator', category: 'Advanced',
+    description: 'Simulate a leveraged long or short with funding costs and intraday price swings, to see your real chance of liquidation, not just the liquidation price.',
+    presets: [
+      { label: '5x long, two weeks', values: { isLong: 1, margin: 2000, leverage: 5, entry: 100000, maintenancePct: 0.5, funding: 0.01, days: 14, volatility: 60, drift: 0 } },
+      { label: '20x short, one week', values: { isLong: 0, margin: 1000, leverage: 20, entry: 100000, maintenancePct: 0.5, funding: 0.01, days: 7, volatility: 60, drift: 0 } },
+    ],
+    fields: [
+      { name: 'isLong', label: 'Direction', defaultValue: 1, options: [{ value: 1, label: 'Long (profits if price rises)' }, { value: 0, label: 'Short (profits if price falls)' }], group: 'The trade' },
+      { name: 'margin', label: 'Margin (your own money)', defaultValue: 2000, min: 0 },
+      { name: 'leverage', label: 'Leverage (x)', defaultValue: 5, min: 1, max: 125, range: [1, 25] },
+      { name: 'entry', label: 'Entry price', defaultValue: 100000, min: 0, fill: { source: 'price' } },
+      { name: 'maintenancePct', label: 'Maintenance margin (%)', defaultValue: 0.5, min: 0, step: 0.1, help: 'Check your exchange. It is often 0.4% to 1% for small positions.' },
+      { name: 'funding', label: 'Funding rate per 8 hours (%)', defaultValue: 0.01, step: 0.005, help: 'Positive means longs pay shorts. Typical is 0.01.', group: 'Holding' },
+      { name: 'days', label: 'Days you hold', defaultValue: 14, min: 1, max: 180, step: 1, range: [1, 90] },
+      { name: 'volatility', label: 'Volatility (% a year)', defaultValue: 60, min: 1, max: 300, range: [10, 200], group: 'The market' },
+      { name: 'drift', label: 'Expected return (% a year)', defaultValue: 0, range: [-80, 100] },
+    ],
+  },
+  {
+    id: 'loan-health', name: 'Crypto-backed loan health', category: 'Advanced',
+    description: 'Borrow against your coins and see the liquidation price, the health factor and the real chance of being liquidated as interest builds up.',
+    presets: [
+      { label: 'Cautious loan', values: { coins: 1, price: 100000, borrow: 30000, threshold: 80, apr: 8, days: 180, volatility: 60, drift: 0 } },
+      { label: 'Aggressive loan', values: { coins: 1, price: 100000, borrow: 65000, threshold: 80, apr: 8, days: 180, volatility: 60, drift: 0 } },
+    ],
+    fields: [
+      { name: 'coins', label: 'Coins posted as collateral', defaultValue: 1, min: 0, group: 'Collateral' },
+      { name: 'price', label: 'Current price', defaultValue: 100000, min: 0, fill: { source: 'price' } },
+      { name: 'threshold', label: 'Liquidation threshold (%)', defaultValue: 80, min: 1, max: 99, help: 'The share of collateral value at which the lender liquidates.', range: [50, 95] },
+      { name: 'borrow', label: 'Amount borrowed', defaultValue: 30000, min: 0, group: 'The loan' },
+      { name: 'apr', label: 'Borrow rate (% a year)', defaultValue: 8, min: 0, range: [0, 30] },
+      { name: 'days', label: 'Days you keep the loan', defaultValue: 180, min: 1, max: 730, step: 1, range: [7, 730] },
+      { name: 'volatility', label: 'Volatility (% a year)', defaultValue: 60, min: 1, max: 300, range: [10, 200], group: 'The market' },
+      { name: 'drift', label: 'Expected return (% a year)', defaultValue: 0, range: [-80, 100] },
+    ],
+  },
+  {
+    id: 'withdrawal-plan', name: 'Withdrawal sustainability planner', category: 'Advanced', tracker: 'start-value',
+    description: 'Test how long your portfolio lasts while you spend from it, with inflation and volatile returns, and compare different withdrawal rates.',
+    presets: [
+      { label: 'Classic 4% rule', values: { start: 1000000, spend: 40000, years: 30, expectedReturn: 6, volatility: 14, inflation: 3 } },
+      { label: 'Crypto-heavy, 4%', values: { start: 1000000, spend: 40000, years: 30, expectedReturn: 12, volatility: 60, inflation: 3 } },
+    ],
+    fields: [
+      { name: 'start', label: 'Portfolio value', defaultValue: 1000000, min: 0, group: 'Your portfolio' },
+      { name: 'spend', label: 'Spending per year (today\'s money)', defaultValue: 40000, min: 0, group: 'Your plan' },
+      { name: 'years', label: 'Years it must last', defaultValue: 30, min: 1, max: 60, step: 1, range: [5, 50] },
+      { name: 'inflation', label: 'Inflation (% a year)', defaultValue: 3, range: [0, 12] },
+      { name: 'expectedReturn', label: 'Expected return (% a year)', defaultValue: 8, range: [-5, 40], group: 'The market' },
+      { name: 'volatility', label: 'Volatility (% a year)', defaultValue: 30, min: 1, max: 200, range: [5, 120] },
     ],
   },
 ];

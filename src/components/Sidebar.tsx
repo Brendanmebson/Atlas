@@ -1,13 +1,12 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  FiArrowDownLeft, FiArrowLeft, FiBarChart2, FiBell, FiCreditCard, FiGrid, FiHelpCircle, FiHome, FiLogIn, FiPercent,
-  FiPieChart, FiRepeat, FiSettings, FiTarget, FiTrendingUp, FiUser, FiUserPlus, FiZap,
+  FiArrowDownLeft, FiArrowLeft, FiChevronDown, FiBarChart2, FiBell, FiCreditCard, FiGrid, FiHelpCircle, FiHome, FiPercent,
+  FiPieChart, FiRepeat, FiSettings, FiTarget, FiTrendingUp, FiUser, FiZap,
 } from 'react-icons/fi';
-import atlasLogo from '../assets/meridianfi-dark.svg';
+import atlasLogo from '../assets/meridianfi-logo.png';
 import { useLocalState } from './ui/kit';
-import { useAuth } from '../contexts/AuthContext';
 import { NOTIFICATION_SEED } from '../pages/Notifications';
 import { SHOW_UI_DEMO } from '../config/features';
 import { TOOLS } from '../tools/definitions';
@@ -35,8 +34,14 @@ const TOOL_ITEMS: NavItem[] = TOOLS.map((tool) => ({
   text: tool.name,
   icon: CATEGORY_ICONS[tool.category],
   path: `/tools/${tool.id}`,
-  badge: tool.paid ? 'Pro' : undefined,
 }));
+
+const CATEGORY_ORDER: ToolCategory[] = ['Position and risk', 'Returns', 'Staking and yield', 'Converters', 'Market', 'Advanced'];
+
+const TOOL_GROUPS = CATEGORY_ORDER.map((category) => ({
+  category,
+  items: TOOL_ITEMS.filter((_, index) => TOOLS[index].category === category),
+})).filter((group) => group.items.length > 0);
 
 const DEMO_MAIN: NavItem[] = [
   { text: 'Dashboard', icon: <FiGrid />, path: '/dashboard' },
@@ -57,9 +62,6 @@ const MAIN: NavItem[] = SHOW_UI_DEMO ? [HOME, TRACKER, MARKETS, ...DEMO_MAIN] : 
 const ACCOUNT: NavItem[] = SHOW_UI_DEMO ? DEMO_ACCOUNT : [];
 const SUPPORT: NavItem[] = [HELP];
 
-const LOGIN: NavItem = { text: 'Log in', icon: <FiLogIn />, path: '/login' };
-const SIGNUP: NavItem = { text: 'Sign up', icon: <FiUserPlus />, path: '/signup' };
-
 type SidebarProps = { mobileOpen?: boolean; onClose?: () => void };
 
 const SidebarPanel: React.FC<{ onNavigate: () => void; layoutGroup: string }> = ({ onNavigate, layoutGroup }) => {
@@ -68,8 +70,12 @@ const SidebarPanel: React.FC<{ onNavigate: () => void; layoutGroup: string }> = 
   const isActive = (path: string) => location.pathname === path || (path === '/profile' && location.pathname === '/security');
   const [notes] = useLocalState<{ read: boolean }[]>('meridianfi-notifications', NOTIFICATION_SEED);
   const unread = notes.filter((n) => !n.read).length;
-  const { user, configured, signOut } = useAuth();
-  const authItems: NavItem[] = configured && !user ? [LOGIN, SIGNUP] : [];
+
+  const activeGroup = TOOL_GROUPS.find((group) => group.items.some((item) => isActive(item.path)))?.category;
+  const [open, setOpen] = useState<Record<string, boolean>>(() => (activeGroup ? { [activeGroup]: true } : { 'Position and risk': true }));
+  useEffect(() => {
+    if (activeGroup) setOpen((prev) => (prev[activeGroup] ? prev : { ...prev, [activeGroup]: true }));
+  }, [activeGroup]);
 
   const go = (path: string) => {
     navigate(path);
@@ -96,20 +102,28 @@ const SidebarPanel: React.FC<{ onNavigate: () => void; layoutGroup: string }> = 
       <div className="ax-side__label">Menu</div>
       <nav className="ax-nav">{renderItems(MAIN)}</nav>
       <div className="ax-side__label">Tools</div>
-      <nav className="ax-nav">{renderItems(TOOL_ITEMS)}</nav>
-      {(ACCOUNT.length > 0 || authItems.length > 0 || user) && (
+      <div className="ax-groups">
+        {TOOL_GROUPS.map(({ category, items }) => {
+          const expanded = !!open[category];
+          return (
+            <div key={category} className="ax-group">
+              <button className="ax-group__head" aria-expanded={expanded} onClick={() => setOpen((prev) => ({ ...prev, [category]: !prev[category] }))}>
+                <span className="ax-group__icon">{CATEGORY_ICONS[category]}</span>
+                <span>{category}</span>
+                <small>{items.length}</small>
+                <FiChevronDown className={expanded ? 'is-open' : ''} />
+              </button>
+              {expanded && <nav className="ax-nav ax-nav--sub">{renderItems(items)}</nav>}
+            </div>
+          );
+        })}
+      </div>
+      {ACCOUNT.length > 0 && (
         <>
           <div className="ax-side__label">Account</div>
           <nav className="ax-nav">
-            {renderItems([...ACCOUNT, ...authItems])}
-            {user && (
-              <button onClick={() => { signOut(); onNavigate(); }}>
-                <FiLogIn />
-                <span>Sign out</span>
-              </button>
-            )}
+            {renderItems(ACCOUNT)}
           </nav>
-          {user && <div className="ax-side__label" style={{ marginTop: 4, overflowWrap: 'anywhere' }}>{user.email}</div>}
         </>
       )}
       <div className="ax-side__label">Support</div>

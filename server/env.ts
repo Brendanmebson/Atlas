@@ -6,6 +6,3 @@ export const readEnv = (name: string, fallback?: string): string => {
   if (!value) throw new Error(`Missing environment variable ${name}`);
   return value;
 };
-
-// Pro access lasts this many days after a verified payment.
-export const PRO_ACCESS_DAYS = 365;

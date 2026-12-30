@@ -33,8 +33,8 @@ import {
 } from '@mui/icons-material';
 import { useTheme } from '../contexts/ThemeContext';
 import { useCrypto } from '../contexts/CryptoContext';
-import atlasDarkLogo from '../assets/meridianfi-dark.svg';
-import atlasWhiteLogo from '../assets/meridianfi-white.svg';
+import atlasDarkLogo from '../assets/meridianfi-logo.png';
+import atlasWhiteLogo from '../assets/meridianfi-logo.png';
 
 const Search = styled('div')(({ theme }) => ({
   position: 'relative',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PAID_COMPUTE } from './paidTools';
+import { ADVANCED_COMPUTE as PAID_COMPUTE } from '../src/tools/advanced';
 import { FREE_COMPUTE } from '../src/tools/free';
 
 describe('paid tools', () => {
@@ -87,6 +87,84 @@ describe('paid tools', () => {
     expect(get('Bad case')).toBeLessThan(get('Middle case'));
     expect(get('Middle case')).toBeLessThan(get('Good case'));
     expect(get('You put in')).toBe(3600);
+  });
+
+  it('options: matches the textbook Black-Scholes call price and put-call parity', () => {
+    const base = { spot: 100, strike: 100, days: 365, volatility: 20, rate: 5, units: 1, premium: 0 };
+    const call = PAID_COMPUTE['options-greeks']({ ...base, isCall: 1 });
+    const put = PAID_COMPUTE['options-greeks']({ ...base, isCall: 0 });
+    expect(call?.headline?.value).toBeCloseTo(10.4506, 3);
+    expect(put?.headline?.value).toBeCloseTo(5.5735, 3);
+    const delta = call?.rows.find((r) => r.label === 'Delta')?.value ?? 0;
+    expect(delta).toBeCloseTo(0.6368, 3);
+  });
+  it('options: rejects an expiry that is out of range', () => {
+    expect(PAID_COMPUTE['options-greeks']({ spot: 100, strike: 100, days: 0, volatility: 20, rate: 5, units: 1, premium: 0, isCall: 1 })?.problem).toBeTruthy();
+  });
+
+  it('portfolio risk: two identical perfectly correlated assets keep their volatility', () => {
+    const result = PAID_COMPUTE['portfolio-risk']({ value1: 500, vol1: 50, ret1: 10, value2: 500, vol2: 50, ret2: 10, value3: 0, vol3: 50, ret3: 10, corr12: 1, corr13: 1, corr23: 1, riskFree: 0, months: 12 });
+    expect(result?.rows.find((r) => r.label === 'Volatility (yearly)')?.value).toBeCloseTo(50, 6);
+  });
+  it('portfolio risk: uncorrelated equal assets cut volatility by the square root of two', () => {
+    const result = PAID_COMPUTE['portfolio-risk']({ value1: 500, vol1: 50, ret1: 10, value2: 500, vol2: 50, ret2: 10, value3: 0, vol3: 50, ret3: 10, corr12: 0, corr13: 0, corr23: 0, riskFree: 0, months: 12 });
+    expect(result?.rows.find((r) => r.label === 'Volatility (yearly)')?.value).toBeCloseTo(50 / Math.SQRT2, 6);
+  });
+  it('portfolio risk: rejects impossible correlations', () => {
+    const result = PAID_COMPUTE['portfolio-risk']({ value1: 1, vol1: 50, ret1: 10, value2: 1, vol2: 50, ret2: 10, value3: 1, vol3: 50, ret3: 10, corr12: 0.9, corr13: 0.9, corr23: -0.9, riskFree: 0, months: 12 });
+    expect(result?.problem).toMatch(/cannot all be true/);
+  });
+
+  it('strategy risk: Kelly size matches the formula and the run is repeatable', () => {
+    const inputs = { winRate: 50, reward: 2, riskPct: 1, trades: 100, ruinDrawdown: 30, equity: 1000 };
+    const a = PAID_COMPUTE['strategy-risk'](inputs);
+    const b = PAID_COMPUTE['strategy-risk'](inputs);
+    expect(a?.headline?.value).toBe(b?.headline?.value);
+    // 0.5 - 0.5/2 = 25%
+    expect(a?.rows.find((r) => r.label.startsWith('Kelly'))?.value).toBeCloseTo(25, 6);
+    const get = (label: string) => a?.rows.find((r) => r.label.startsWith(label))?.value ?? 0;
+    expect(get('Bad case')).toBeLessThan(get('Good case'));
+  });
+  it('strategy risk: more risk per trade means a higher chance of ruin', () => {
+    const base = { winRate: 45, reward: 1.5, trades: 200, ruinDrawdown: 30, equity: 1000 };
+    const ruin = (riskPct: number) => PAID_COMPUTE['strategy-risk']({ ...base, riskPct })?.rows.find((r) => r.label.includes('drawdown at some point'))?.value ?? 0;
+    expect(ruin(8)).toBeGreaterThan(ruin(1));
+  });
+
+  it('leverage: liquidation price for a 5x long with 0.5% maintenance', () => {
+    const r = PAID_COMPUTE['leverage-sim']({ isLong: 1, margin: 1000, leverage: 5, entry: 100, maintenancePct: 0.5, funding: 0, days: 7, volatility: 50, drift: 0 });
+    // 100 * (1 - 0.2) / (1 - 0.005)
+    expect(r?.headline?.value).toBeCloseTo(80.402, 2);
+  });
+  it('leverage: more leverage means a higher chance of liquidation', () => {
+    const chance = (leverage: number) => PAID_COMPUTE['leverage-sim']({ isLong: 1, margin: 1000, leverage, entry: 100, maintenancePct: 0.5, funding: 0, days: 14, volatility: 60, drift: 0 })?.rows.find((x) => x.label.startsWith('Chance of liquidation'))?.value ?? 0;
+    expect(chance(10)).toBeGreaterThan(chance(2));
+  });
+  it('leverage: rejects maintenance margin that liquidates at once', () => {
+    expect(PAID_COMPUTE['leverage-sim']({ isLong: 1, margin: 1000, leverage: 50, entry: 100, maintenancePct: 3, funding: 0, days: 7, volatility: 50, drift: 0 })?.problem).toBeTruthy();
+  });
+
+  it('loan health: liquidation price and health factor match the formulas', () => {
+    const r = PAID_COMPUTE['loan-health']({ coins: 1, price: 100000, borrow: 40000, threshold: 80, apr: 0, days: 30, volatility: 50, drift: 0 });
+    expect(r?.rows.find((x) => x.label === 'Health factor')?.value).toBeCloseTo(2, 6);
+    expect(r?.rows.find((x) => x.label === 'Liquidation price')?.value).toBeCloseTo(50000, 6);
+  });
+  it('loan health: borrowing more raises the chance of liquidation', () => {
+    const chance = (borrow: number) => PAID_COMPUTE['loan-health']({ coins: 1, price: 100000, borrow, threshold: 80, apr: 8, days: 180, volatility: 60, drift: 0 })?.headline?.value ?? 0;
+    expect(chance(70000)).toBeGreaterThan(chance(30000));
+  });
+  it('loan health: says so when the loan is already underwater', () => {
+    expect(PAID_COMPUTE['loan-health']({ coins: 1, price: 100000, borrow: 90000, threshold: 80, apr: 0, days: 30, volatility: 50, drift: 0 })?.problem).toMatch(/liquidation line/);
+  });
+
+  it('withdrawal plan: spending that cannot last always fails and tiny spending always lasts', () => {
+    const chance = (spend: number) => PAID_COMPUTE['withdrawal-plan']({ start: 100000, spend, years: 30, expectedReturn: 5, volatility: 15, inflation: 2 })?.headline?.value ?? 0;
+    expect(chance(50000)).toBe(0);
+    expect(chance(1000)).toBeGreaterThan(99);
+  });
+  it('withdrawal plan: a higher withdrawal rate lowers the chance of lasting', () => {
+    const chance = (spend: number) => PAID_COMPUTE['withdrawal-plan']({ start: 1000000, spend, years: 30, expectedReturn: 8, volatility: 30, inflation: 3 })?.headline?.value ?? 0;
+    expect(chance(80000)).toBeLessThan(chance(30000));
   });
 });
 

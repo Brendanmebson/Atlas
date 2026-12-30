@@ -19,8 +19,9 @@ const sig = (amount: number, digits = 6): number => Number(amount.toPrecision(di
 
 const cents = (amount: number): number => Math.round(amount * 100) / 100;
 
-const sourceValue = (coin: CryptoCoin, source: CoinSource): number | null => {
-  const raw = source === 'price' ? coin.current_price
+const sourceValue = (coin: CryptoCoin, source: CoinSource, all: CryptoCoin[]): number | null => {
+  const raw = source === 'marketTotal' ? all.reduce((sum, item) => sum + (item.market_cap || 0), 0)
+    : source === 'price' ? coin.current_price
     : source === 'circulating' ? coin.circulating_supply
       : source === 'totalSupply' ? coin.total_supply
         : coin.market_cap;
@@ -28,17 +29,17 @@ const sourceValue = (coin: CryptoCoin, source: CoinSource): number | null => {
 };
 
 /** Values for every field of the tool that can be filled from this coin. */
-export const fillFromCoin = (tool: ToolMeta, coin: CryptoCoin): Record<string, number> => {
+export const fillFromCoin = (tool: ToolMeta, coin: CryptoCoin, slot = 0, all: CryptoCoin[] = []): Record<string, number> => {
   const values: Record<string, number> = {};
   tool.fields.forEach((field) => {
-    if (!field.fill) return;
-    const raw = sourceValue(coin, field.fill.source);
+    if (!field.fill || (field.fill.slot ?? 0) !== slot) return;
+    const raw = sourceValue(coin, field.fill.source, all);
     if (raw !== null) values[field.name] = sig(raw * (field.fill.scale ?? 1));
   });
   return values;
 };
 
-export const hasCoinFill = (tool: ToolMeta): boolean => tool.fields.some((field) => field.fill);
+export const hasCoinFill = (tool: ToolMeta): boolean => tool.fields.some((field) => field.fill) || (tool.coinSlots?.length ?? 0) > 0;
 
 const livePrice = (coins: CryptoCoin[], coinId: string): number | null => coins.find((coin) => coin.id === coinId)?.current_price ?? null;
 
@@ -186,4 +187,15 @@ export const fillTradingPattern = (entries: TrackerEntry[], now = Date.now()): F
     labels: {},
     message: `Based on ${recent.length} tracker entries over about ${Math.round(spanDays)} days: ${perMonth} trades a month at an average of ${cents(averageSize).toLocaleString('en-US')}.`,
   };
+};
+
+/** Applies a tool's label templates to the symbols picked so far. Templates that need a slot nobody picked are skipped. */
+export const templateLabels = (tool: ToolMeta, symbols: string[]): Record<string, string> => {
+  const labels: Record<string, string> = {};
+  Object.entries(tool.labelTemplates ?? {}).forEach(([field, template]) => {
+    const slots = [...template.matchAll(/\{(\d)\}/g)].map((m) => Number(m[1]));
+    if (slots.length === 0 || slots.some((slot) => !symbols[slot])) return;
+    labels[field] = template.replace(/\{(\d)\}/g, (_, n: string) => symbols[Number(n)] ?? '');
+  });
+  return labels;
 };

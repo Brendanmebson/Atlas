@@ -16,15 +16,14 @@ const CATS: { id: Cat; label: string; icon: React.ReactNode; blurb: string }[] =
 ];
 
 const ARTICLES: Article[] = [
-  { cat: 'start', q: 'Do I need an account?', a: 'No. The tracker and free tools work without one. Sign up if you want your entries synced across devices or Pro tools on any device.' },
-  { cat: 'start', q: 'How do I sign up or log in?', a: 'Use Sign up or Log in in the top bar on the website, or in the sidebar of the app. Sign-up sends a confirmation email, and you need to click the link before you can log in.' },
+  { cat: 'start', q: 'Do I need an account?', a: 'No. There are no accounts. The tracker and every tool work in your browser.' },
   { cat: 'start', q: 'How do I add my first holding?', a: 'Open the Tracker, pick a coin, choose Buy, enter the amount and price, then press Add. The price fills in with the current market price, so change it to what you actually paid.' },
   { cat: 'tracker', q: 'What do the summary numbers mean?', a: 'Total value is what your holdings are worth now. Cost basis is what you paid for what you still hold. Unrealized P&L is the difference between the two. Realized P&L is profit or loss locked in by sales.' },
   { cat: 'tracker', q: 'How are sales handled?', a: 'Meridianfi uses average cost. A sale is measured against your average cost per coin, and you cannot sell more than you hold.' },
   { cat: 'tracker', q: 'Can I edit an entry?', a: 'Not yet. You can delete an entry from the history and add a corrected one.' },
-  { cat: 'data', q: 'Where is my data stored?', a: 'Without an account, entries are kept in your browser’s local storage on this device. With an account, they are also saved to our database at Supabase.' },
-  { cat: 'data', q: 'Will my data follow me to another device?', a: 'Only if you are signed in. Log in on the other device and your entries sync to it. Without an account, another device or browser starts empty.' },
-  { cat: 'data', q: 'What happens if I clear my browser data?', a: 'Entries saved only in that browser are deleted. If you have an account, they are still there and sync back when you log in.' },
+  { cat: 'data', q: 'Where is my data stored?', a: 'Entries are kept in your browser’s local storage on this device. Nothing is sent to a server.' },
+  { cat: 'data', q: 'Will my data follow me to another device?', a: 'No. Entries stay in one browser, so another device or browser starts empty.' },
+  { cat: 'data', q: 'What happens if I clear my browser data?', a: 'Entries saved in that browser are deleted, and they cannot be recovered.' },
   { cat: 'prices', q: 'Where do prices come from?', a: 'CoinGecko’s public market data. While the page is open, Meridianfi asks for new prices about once a minute.' },
   { cat: 'prices', q: 'Why does my price differ from my exchange?', a: 'Prices are averages from CoinGecko and can lag behind the market. Your exchange shows its own price, which can be different.' },
   { cat: 'prices', q: 'The page says prices are unavailable. What now?', a: 'CoinGecko may be rate-limited or offline. The tracker keeps your entries and retries about every minute. You can also press Retry on the warning.' },

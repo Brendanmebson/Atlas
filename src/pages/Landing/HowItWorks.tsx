@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useInView } from 'framer-motion';
 import { FiCheck, FiPlus } from 'react-icons/fi';
-import atlasLogo from '../../assets/meridianfi-dark.svg';
+import atlasLogo from '../../assets/meridianfi-logo.png';
 
 const STEP_MS = 6500;
 const BTC_ICON = 'https://coin-images.coingecko.com/coins/images/1/large/bitcoin.png';

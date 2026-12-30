@@ -1,7 +1,7 @@
-import { formatValue } from '../src/tools/format';
-import type { ChartPoint, Format, ToolCompute, ToolInputs, ToolResult, ToolRow, ToolTable } from '../src/tools/types';
+import { formatValue } from './format';
+import type { ChartPoint, Format, ToolCompute, ToolInputs, ToolResult, ToolRow, ToolTable } from './types';
 
-// Formulas for Pro tools. These run only on the server, so they never ship to the browser.
+// Formulas for the advanced tools. They run in the browser, like the rest.
 
 const value = (inputs: ToolInputs, name: string): number => inputs[name] ?? Number.NaN;
 
@@ -319,8 +319,8 @@ const scenarioPlanner: ToolCompute = (i) => {
 
 // ───────────────────────── Portfolio rebalancer ─────────────────────────
 
-const rebalancer: ToolCompute = (i) => {
-  const all = [1, 2, 3, 4, 5].map((n) => ({ name: `Holding ${n}`, value: value(i, `value${n}`), target: value(i, `target${n}`) }));
+const rebalancer: ToolCompute = (i, coins = []) => {
+  const all = [1, 2, 3, 4, 5].map((n) => ({ name: coins[n - 1] || `Holding ${n}`, value: value(i, `value${n}`), target: value(i, `target${n}`) }));
   const newCash = value(i, 'newCash');
   const feePct = value(i, 'feePct');
   const band = value(i, 'bandPct');
@@ -664,7 +664,608 @@ const dcaSimulator: ToolCompute = (i) => {
   };
 };
 
-export const PAID_COMPUTE: Record<string, ToolCompute> = {
+// ───────────────────────── Options pricer and Greeks ─────────────────────────
+
+const normPdf = (x: number): number => Math.exp((-x * x) / 2) / Math.sqrt(2 * Math.PI);
+
+const normCdf = (x: number): number => {
+  const t = 1 / (1 + 0.2316419 * Math.abs(x));
+  const tail = normPdf(x) * t * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
+  return x >= 0 ? 1 - tail : tail;
+};
+
+interface Bs { price: number; delta: number; gamma: number; thetaDay: number; vega: number; rho: number; itmChance: number }
+
+const blackScholes = (spot: number, strike: number, years: number, ratePct: number, volPct: number, isCall: boolean): Bs => {
+  const r = ratePct / 100;
+  const sigma = volPct / 100;
+  if (years <= 0) {
+    const intrinsic = Math.max(0, isCall ? spot - strike : strike - spot);
+    return { price: intrinsic, delta: intrinsic > 0 ? (isCall ? 1 : -1) : 0, gamma: 0, thetaDay: 0, vega: 0, rho: 0, itmChance: intrinsic > 0 ? 100 : 0 };
+  }
+  const root = Math.sqrt(years);
+  const d1 = (Math.log(spot / strike) + (r + (sigma * sigma) / 2) * years) / (sigma * root);
+  const d2 = d1 - sigma * root;
+  const discount = Math.exp(-r * years);
+  const decay = (-spot * normPdf(d1) * sigma) / (2 * root);
+  const price = isCall ? spot * normCdf(d1) - strike * discount * normCdf(d2) : strike * discount * normCdf(-d2) - spot * normCdf(-d1);
+  return {
+    price,
+    delta: isCall ? normCdf(d1) : normCdf(d1) - 1,
+    gamma: normPdf(d1) / (spot * sigma * root),
+    thetaDay: (isCall ? decay - r * strike * discount * normCdf(d2) : decay + r * strike * discount * normCdf(-d2)) / 365,
+    vega: (spot * normPdf(d1) * root) / 100,
+    rho: ((isCall ? 1 : -1) * strike * years * discount * normCdf(isCall ? d2 : -d2)) / 100,
+    itmChance: normCdf(isCall ? d2 : -d2) * 100,
+  };
+};
+
+const optionsGreeks: ToolCompute = (i) => {
+  const spot = value(i, 'spot');
+  const strike = value(i, 'strike');
+  const days = value(i, 'days');
+  const vol = value(i, 'volatility');
+  const rate = value(i, 'rate');
+  const isCall = value(i, 'isCall') !== 0;
+  const units = value(i, 'units');
+  const paid = value(i, 'premium');
+  if (!finite(spot, strike, days, vol, rate, units, paid)) return problem(missing);
+  if (!positive(spot, strike, units)) return problem('Spot price, strike price and number of units must be above zero.');
+  if (days < 1 || days > 1500) return problem('Days to expiry must be between 1 and 1,500.');
+  if (vol < 1 || vol > 400) return problem('Volatility must be between 1% and 400%.');
+  if (paid < 0) return problem('Premium cannot be negative.');
+
+  const years = days / 365;
+  const now = blackScholes(spot, strike, years, rate, vol, isCall);
+  const cost = paid > 0 ? paid : now.price;
+  const breakEven = isCall ? strike + cost : strike - cost;
+  const kind = isCall ? 'call' : 'put';
+
+  const low = spot * 0.4;
+  const high = spot * 1.8;
+  const steps = 36;
+  const grid = Array.from({ length: steps + 1 }, (_, k) => low + ((high - low) * k) / steps);
+  const label = (x: number): number => Math.round(x * 100) / 100;
+  const atExpiry = (x: number): number => (Math.max(0, isCall ? x - strike : strike - x) - cost) * units;
+  const today = (x: number): number => (blackScholes(x, strike, years, rate, vol, isCall).price - cost) * units;
+  const half = (x: number): number => (blackScholes(x, strike, years / 2, rate, vol, isCall).price - cost) * units;
+
+  const moves = [-40, -25, -10, 0, 10, 25, 50, 100];
+  const rows = moves.map((m) => {
+    const x = spot * (1 + m / 100);
+    return [`${m > 0 ? '+' : ''}${m}%`, x, today(x), half(x), atExpiry(x)];
+  });
+  const maxLoss = cost * units;
+  const insights: string[] = [];
+  insights.push(`At ${money(spot)} spot, the ${money(strike)} ${kind} is worth about ${money(now.price)} per unit by the Black-Scholes model. Its delta of ${now.delta.toFixed(2)} means ${money(Math.abs(now.delta) * units)} of price exposure moves with each 1.00 the market moves, per ${units} units.`);
+  insights.push(`Time decay costs about ${money(Math.abs(now.thetaDay) * units)} a day on the whole position, and it speeds up as expiry gets close. A 1 point rise in volatility adds about ${money(now.vega * units)}.`);
+  insights.push(`You need the price ${isCall ? 'above' : 'below'} ${money(breakEven)} at expiry to profit, a move of ${share(Math.abs(breakEven / spot - 1) * 100)}. The model gives about a ${share(now.itmChance)} chance of finishing in the money, which is not the same as a chance of profit.`);
+  insights.push(`The most you can lose as a buyer is the ${money(maxLoss)} premium. Selling the same option would reverse every sign here and carry a much larger risk.`);
+
+  return {
+    headline: { label: `Model price per unit (${kind})`, value: now.price, format: 'price', caption: `${money(now.price * units)} for ${units} units` },
+    rows: [
+      row('Premium used for profit and loss', cost, 'price'),
+      row('Delta', now.delta, 'number'),
+      row('Gamma', now.gamma, 'number'),
+      row('Theta (per day, whole position)', now.thetaDay * units, 'money', toneOf(now.thetaDay * units)),
+      row('Vega (per 1 volatility point, whole position)', now.vega * units, 'money'),
+      row('Rho (per 1% rate, whole position)', now.rho * units, 'money'),
+      row('Chance of finishing in the money', now.itmChance, 'share'),
+      row('Break-even price at expiry', breakEven, 'price'),
+      row('Most you can lose (buyer)', maxLoss, 'money', 'loss'),
+    ],
+    charts: [{ kind: 'line', title: 'Profit or loss by price', xLabel: 'Price of the coin', yFormat: 'money', series: [
+      { name: 'At expiry', points: grid.map((x) => ({ x: label(x), y: atExpiry(x) })) },
+      { name: 'Halfway to expiry', points: grid.map((x) => ({ x: label(x), y: half(x) })) },
+      { name: 'Today', points: grid.map((x) => ({ x: label(x), y: today(x) })) },
+    ] }],
+    tables: [{
+      title: 'What the position is worth if the price moves',
+      columns: [{ label: 'Price move' }, { label: 'Price', format: 'price' }, { label: 'Profit or loss today', format: 'money', tone: true }, { label: 'At half the time', format: 'money', tone: true }, { label: 'At expiry', format: 'money', tone: true }],
+      rows,
+    }],
+    insights,
+    note: 'Black-Scholes assumes constant volatility, no jumps and a European option that can only be exercised at expiry. Crypto moves in jumps and real prices include a volatility smile, so treat the model price as a reference, not a quote. Rates are entered as a yearly percentage.',
+  };
+};
+
+// ───────────────────────── Portfolio risk ─────────────────────────
+
+const portfolioRisk: ToolCompute = (i, coins = []) => {
+  const names = ['A', 'B', 'C'];
+  const values = names.map((_, k) => value(i, `value${k + 1}`));
+  const vols = names.map((_, k) => value(i, `vol${k + 1}`));
+  const returns = names.map((_, k) => value(i, `ret${k + 1}`));
+  const c12 = value(i, 'corr12');
+  const c13 = value(i, 'corr13');
+  const c23 = value(i, 'corr23');
+  const rf = value(i, 'riskFree');
+  const horizon = Math.floor(value(i, 'months'));
+  if (!finite(...values, ...vols, ...returns, c12, c13, c23, rf, horizon)) return problem(missing);
+  if (values.some((v) => v < 0) || !(values.reduce((a, b) => a + b, 0) > 0)) return problem('Enter positive values for at least one holding. None can be negative.');
+  if (vols.some((v) => v <= 0 || v > 400)) return problem('Volatility must be above 0 and at most 400 for every asset.');
+  if ([c12, c13, c23].some((c) => c < -1 || c > 1)) return problem('Correlations must be between -1 and 1.');
+  if (1 + 2 * c12 * c13 * c23 - c12 * c12 - c13 * c13 - c23 * c23 < -1e-9) return problem('These correlations cannot all be true together. For example, A and B cannot both track C closely while moving opposite to each other. Soften one of them.');
+  if (horizon < 1 || horizon > 60) return problem('Horizon must be between 1 and 60 months.');
+
+  const total = values.reduce((a, b) => a + b, 0);
+  const w = values.map((v) => v / total);
+  const sigma = vols.map((v) => v / 100);
+  const corr = [[1, c12, c13], [c12, 1, c23], [c13, c23, 1]];
+  const cov = corr.map((line, a) => line.map((c, b) => c * (sigma[a] as number) * (sigma[b] as number)));
+  const covW = cov.map((line) => line.reduce((sum, c, b) => sum + c * (w[b] as number), 0));
+  const variance = w.reduce((sum, wi, a) => sum + wi * (covW[a] as number), 0);
+  const portVol = Math.sqrt(variance);
+  const portRet = w.reduce((sum, wi, a) => sum + wi * (returns[a] as number), 0);
+  const riskShare = w.map((wi, a) => (variance > 0 ? ((wi * (covW[a] as number)) / variance) * 100 : 0));
+  const weightedVol = w.reduce((sum, wi, a) => sum + wi * (sigma[a] as number), 0);
+  const diversification = portVol > 0 ? weightedVol / portVol : 1;
+  const sharpe = portVol > 0 ? (portRet - rf) / (portVol * 100) : 0;
+  const z = 1.645;
+  const tailFactor = normPdf(z) / 0.05;
+  const lossAt = (months: number, vol: number, mean: number): number => Math.max(0, total * (z * vol * Math.sqrt(months / 12) - (mean / 100) * (months / 12)));
+  const var95 = lossAt(horizon, portVol, portRet);
+  const cvar95 = Math.max(var95, total * (tailFactor * portVol * Math.sqrt(horizon / 12) - (portRet / 100) * (horizon / 12)));
+
+  const label = (a: number): string => coins[a] || `Asset ${names[a]}`;
+  const topRisk = riskShare.indexOf(Math.max(...riskShare));
+  const insights: string[] = [];
+  insights.push(`Together the mix has ${share(portVol * 100)} yearly volatility, against ${share(weightedVol * 100)} if the assets moved in lockstep. The diversification ratio is ${diversification.toFixed(2)}, so spreading the money removes about ${share((1 - 1 / diversification) * 100)} of the risk you would otherwise carry.`);
+  insights.push(`${label(topRisk)} is ${share((w[topRisk] as number) * 100)} of your money but ${share(riskShare[topRisk] as number)} of your risk. Shares of risk, not money, show where a crash would come from.`);
+  insights.push(`Over ${horizon} month${horizon === 1 ? '' : 's'}, in 1 case out of 20 you would lose at least ${money(var95)}. When it does go that badly, the average loss is about ${money(cvar95)}.`);
+  const high = [c12, c13, c23].filter((c) => c > 0.8).length;
+  if (high > 0) insights.push('Some pairs are highly correlated (above 0.8). In a sell-off, crypto assets tend to move together even more than they do on a calm day, so real diversification may be worse than shown.');
+
+  return {
+    headline: { label: 'Portfolio volatility (yearly)', value: portVol * 100, format: 'share', caption: `Expected return ${share(portRet)} a year, Sharpe ${sharpe.toFixed(2)}` },
+    rows: [
+      row('Total value', total, 'money'),
+      row('Expected return (yearly)', portRet, 'percent', toneOf(portRet)),
+      row('Volatility (yearly)', portVol * 100, 'share'),
+      row('Return per unit of risk (Sharpe)', sharpe, 'number', toneOf(sharpe)),
+      row('Diversification ratio', diversification, 'number'),
+      row(`Loss in 1 case in 20, over ${horizon} months`, var95, 'money', var95 > 0 ? 'loss' : undefined),
+      row('Average loss in that worst 5%', cvar95, 'money', cvar95 > 0 ? 'loss' : undefined),
+    ],
+    charts: [
+      { kind: 'bar', title: 'Share of money against share of risk', yFormat: 'share', series: [
+        { name: 'Share of money', points: names.map((_, a) => ({ x: label(a), y: (w[a] as number) * 100 })) },
+        { name: 'Share of risk', points: names.map((_, a) => ({ x: label(a), y: riskShare[a] as number })) },
+      ] },
+      { kind: 'line', title: 'Loss in 1 case in 20, by time held', xLabel: 'Months', yFormat: 'money', series: [
+        { name: 'Whole portfolio', points: Array.from({ length: Math.min(horizon, 24) }, (_, k) => ({ x: k + 1, y: lossAt(k + 1, portVol, portRet) })) },
+      ] },
+    ],
+    tables: [{
+      title: 'Each asset on its own',
+      columns: [{ label: 'Asset' }, { label: 'Value', format: 'money' }, { label: 'Share of money', format: 'share' }, { label: 'Share of risk', format: 'share' }, { label: 'Volatility', format: 'share' }, { label: `Loss in 1 in 20 (${horizon}m)`, format: 'money' }],
+      rows: names.map((_, a) => [label(a), values[a] as number, (w[a] as number) * 100, riskShare[a] as number, vols[a] as number, lossAt(horizon, sigma[a] as number, returns[a] as number) * (w[a] as number)]),
+    }],
+    insights,
+    note: 'Assumes returns follow a normal distribution with fixed volatility and correlations. Real crypto returns have fatter tails, so the loss figures are likely too small in a true crash. Correlations rise in sell-offs. Historical volatilities are a starting point, not a promise.',
+  };
+};
+
+// ───────────────────────── Strategy risk of ruin ─────────────────────────
+
+interface StrategyRun { finals: number[]; ruinPct: number; curves: number[][]; marks: number[]; worstDd: number[] }
+
+const simulateStrategy = (winRate: number, reward: number, riskPct: number, trades: number, ruinDd: number, runs: number, seed: number): StrategyRun => {
+  const random = mulberry32(seed >>> 0);
+  const step = Math.max(1, Math.round(trades / 25));
+  const marks: number[] = [0];
+  for (let t = step; t < trades; t += step) marks.push(t);
+  marks.push(trades);
+  const grid = marks.map(() => new Float64Array(runs));
+  const finals = new Array<number>(runs).fill(0);
+  const worstDd = new Array<number>(runs).fill(0);
+  let ruined = 0;
+  for (let run = 0; run < runs; run += 1) {
+    let equity = 1;
+    let peak = 1;
+    let deepest = 0;
+    let cp = 0;
+    const record = (t: number) => { while (cp < marks.length && marks[cp] === t) { (grid[cp] as Float64Array)[run] = equity; cp += 1; } };
+    record(0);
+    for (let t = 1; t <= trades; t += 1) {
+      equity *= random() < winRate ? 1 + (riskPct / 100) * reward : 1 - riskPct / 100;
+      peak = Math.max(peak, equity);
+      deepest = Math.max(deepest, 1 - equity / peak);
+      record(t);
+    }
+    finals[run] = equity;
+    worstDd[run] = deepest;
+    if (deepest * 100 >= ruinDd) ruined += 1;
+  }
+  return { finals: finals.sort((a, b) => a - b), ruinPct: (ruined / runs) * 100, curves: grid.map((g) => Array.from(g).sort((a, b) => a - b)), marks, worstDd: worstDd.sort((a, b) => a - b) };
+};
+
+const strategyRisk: ToolCompute = (i) => {
+  const winPct = value(i, 'winRate');
+  const reward = value(i, 'reward');
+  const riskPct = value(i, 'riskPct');
+  const trades = Math.floor(value(i, 'trades'));
+  const ruinDd = value(i, 'ruinDrawdown');
+  const equity = value(i, 'equity');
+  if (!finite(winPct, reward, riskPct, trades, ruinDd, equity)) return problem(missing);
+  if (winPct <= 0 || winPct >= 100) return problem('Win rate must be between 0 and 100, not including either end.');
+  if (reward <= 0 || reward > 50) return problem('Average win must be above 0 and at most 50 times your risk.');
+  if (riskPct <= 0 || riskPct >= 100) return problem('Risk per trade must be above 0% and below 100%.');
+  if (trades < 10 || trades > 1000) return problem('Number of trades must be between 10 and 1,000.');
+  if (ruinDd < 5 || ruinDd >= 100) return problem('Drawdown that counts as ruin must be between 5% and 99%.');
+  if (equity <= 0) return problem('Starting equity must be above zero.');
+
+  const p = winPct / 100;
+  const expectancy = p * reward - (1 - p);
+  const kelly = (p - (1 - p) / reward) * 100;
+  const runs = 2000;
+  const seed = Math.floor(winPct * 101 + reward * 53 + riskPct * 29 + trades * 7 + ruinDd * 3);
+  const main = simulateStrategy(p, reward, riskPct, trades, ruinDd, runs, seed);
+  const at = (q: number): number => percentile(main.finals, q) * equity;
+  const p10 = at(10);
+  const p50 = at(50);
+  const p90 = at(90);
+  const typicalDd = percentile(main.worstDd, 50) * 100;
+  const badDd = percentile(main.worstDd, 90) * 100;
+  const lossChance = (main.finals.filter((f) => f < 1).length / runs) * 100;
+
+  const levels = Array.from(new Set([0.5, 1, 2, 3, 5, 10, riskPct])).sort((a, b) => a - b);
+  const sizes = levels.map((level) => {
+    const r = level === riskPct ? main : simulateStrategy(p, reward, level, trades, ruinDd, 600, seed + Math.round(level * 10));
+    return [`${level}%${level === riskPct ? ' (yours)' : ''}`, percentile(r.finals, 10) * equity, percentile(r.finals, 50) * equity, percentile(r.finals, 90) * equity, r.ruinPct];
+  });
+
+  const insights: string[] = [];
+  insights.push(expectancy > 0
+    ? `Each trade is worth ${expectancy.toFixed(2)} times what you risk, on average. That edge is real only if your win rate and average win hold up in live trading, and small samples fool people.`
+    : `Each trade loses ${Math.abs(expectancy).toFixed(2)} times what you risk, on average. With no edge, sizing cannot save the account. It only changes how fast it goes.`);
+  insights.push(`Over ${trades} trades, ${share(main.ruinPct)} of simulated accounts fall ${ruinDd}% or more from a peak at some point. A typical run suffers a ${share(typicalDd)} drawdown, and 1 run in 10 suffers ${share(badDd)} or worse.`);
+  insights.push(kelly > 0
+    ? `Full Kelly sizing is ${share(kelly)} per trade. It maximises growth on paper but gives brutal drawdowns, and a bad estimate of your edge makes it dangerous. Many traders use a half or a quarter of it, here ${share(kelly / 2)} or ${share(kelly / 4)}.`
+    : 'The Kelly formula says to risk nothing at these numbers, because the edge is negative.');
+  if (kelly > 0 && riskPct > kelly) insights.push(`You are risking more than full Kelly (${share(kelly)}). Past that point expected growth falls as risk rises, so you take more risk for a worse result.`);
+
+  return {
+    headline: { label: 'Middle outcome', value: p50, format: 'money', tone: toneOf(p50 - equity), caption: `From ${money(equity)} after ${trades} trades. Range: ${money(p10)} to ${money(p90)}` },
+    rows: [
+      row('Edge per trade (in units of risk)', expectancy, 'number', toneOf(expectancy)),
+      row('Kelly size (% of equity per trade)', kelly, 'share'),
+      row('Bad case (10th percentile)', p10, 'money', toneOf(p10 - equity)),
+      row('Middle case (median)', p50, 'money', toneOf(p50 - equity)),
+      row('Good case (90th percentile)', p90, 'money', toneOf(p90 - equity)),
+      row('Chance of ending below the start', lossChance, 'share'),
+      row(`Chance of a ${ruinDd}% drawdown at some point`, main.ruinPct, 'share'),
+      row('Typical worst drawdown', typicalDd, 'share'),
+    ],
+    charts: [{ kind: 'line', title: 'Range of account values', xLabel: 'Trade number', yFormat: 'money', series: [
+      { name: 'Good case (90th)', points: main.marks.map((t, k) => ({ x: t, y: percentile(main.curves[k] as number[], 90) * equity })) },
+      { name: 'Middle (median)', points: main.marks.map((t, k) => ({ x: t, y: percentile(main.curves[k] as number[], 50) * equity })) },
+      { name: 'Bad case (10th)', points: main.marks.map((t, k) => ({ x: t, y: percentile(main.curves[k] as number[], 10) * equity })) },
+    ] }],
+    tables: [{
+      title: 'The same strategy at different risk sizes',
+      columns: [{ label: 'Risk per trade' }, { label: 'Bad case', format: 'money' }, { label: 'Middle', format: 'money' }, { label: 'Good case', format: 'money' }, { label: `Chance of ${ruinDd}% drawdown`, format: 'share' }],
+      rows: sizes,
+    }],
+    insights,
+    note: 'Assumes every trade has the same win chance and the same size of win, which real trading does not. Streaks of losses in live trading are usually longer than a model with independent trades suggests. The same inputs always give the same result.',
+  };
+};
+
+// ───────────────────────── Shared random walk ─────────────────────────
+
+const gaussianFrom = (random: () => number) => (): number => Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random());
+
+// ───────────────────────── Leveraged position simulator ─────────────────────────
+
+interface LevRun { liqPct: number; finals: number[]; fundingPaid: number }
+
+const STEPS_PER_DAY = 4;
+
+const simulateLeverage = (o: { margin: number; leverage: number; direction: 1 | -1; maintenance: number; fundingPer8h: number; days: number; vol: number; drift: number; runs: number; seed: number }): LevRun => {
+  const gaussian = gaussianFrom(mulberry32(o.seed >>> 0));
+  const steps = o.days * STEPS_PER_DAY;
+  const dt = 1 / (365 * STEPS_PER_DAY);
+  const sigma = o.vol / 100;
+  const mu = Math.log(1 + o.drift / 100);
+  const units = (o.margin * o.leverage) / 1;
+  const fundingStep = (o.fundingPer8h / 100) * 3 / STEPS_PER_DAY;
+  const finals: number[] = [];
+  let liquidated = 0;
+  let funding = 0;
+  for (let run = 0; run < o.runs; run += 1) {
+    let price = 1;
+    let paid = 0;
+    let dead = false;
+    for (let t = 0; t < steps; t += 1) {
+      price *= Math.exp((mu - (sigma * sigma) / 2) * dt + sigma * Math.sqrt(dt) * gaussian());
+      paid += o.direction * units * price * fundingStep;
+      const equity = o.margin + o.direction * units * (price - 1) - paid;
+      if (equity <= o.maintenance * units * price) { dead = true; break; }
+    }
+    if (dead) { liquidated += 1; finals.push(0); }
+    else finals.push(o.margin + o.direction * units * (price - 1) - paid);
+    funding += paid;
+  }
+  return { liqPct: (liquidated / o.runs) * 100, finals: finals.sort((a, b) => a - b), fundingPaid: funding / o.runs };
+};
+
+const leverageSim: ToolCompute = (i) => {
+  const margin = value(i, 'margin');
+  const leverage = value(i, 'leverage');
+  const entry = value(i, 'entry');
+  const isLong = value(i, 'isLong') !== 0;
+  const maintenancePct = value(i, 'maintenancePct');
+  const funding = value(i, 'funding');
+  const days = Math.floor(value(i, 'days'));
+  const vol = value(i, 'volatility');
+  const drift = value(i, 'drift');
+  if (!finite(margin, leverage, entry, maintenancePct, funding, days, vol, drift)) return problem(missing);
+  if (!positive(margin, entry)) return problem('Margin and entry price must be above zero.');
+  if (leverage < 1 || leverage > 125) return problem('Leverage must be between 1 and 125.');
+  if (maintenancePct < 0 || maintenancePct >= 100 / leverage) return problem('Maintenance margin must be at least 0 and less than 100 divided by your leverage, or the position opens already liquidated.');
+  if (days < 1 || days > 180) return problem('Days must be between 1 and 180.');
+  if (vol <= 0 || vol > 300) return problem('Volatility must be above 0 and at most 300.');
+  if (drift <= -100) return problem('Expected drift must be above -100%.');
+
+  const dir: 1 | -1 = isLong ? 1 : -1;
+  const mm = maintenancePct / 100;
+  const notional = margin * leverage;
+  const units = notional / entry;
+  const liqPrice = isLong ? (entry * (1 - 1 / leverage)) / (1 - mm) : (entry * (1 + 1 / leverage)) / (1 + mm);
+  const distance = (Math.abs(liqPrice - entry) / entry) * 100;
+  const seed = Math.floor(margin * 3 + leverage * 101 + vol * 7 + days * 13 + funding * 1000);
+  const base = { margin, direction: dir, maintenance: mm, fundingPer8h: funding, days, vol, drift, seed };
+  const main = simulateLeverage({ ...base, leverage, runs: 2000 });
+  const at = (q: number): number => percentile(main.finals, q);
+  const expectedEquity = main.finals.reduce((a, b) => a + b, 0) / main.finals.length;
+  const dailyFunding = dir * notional * (funding / 100) * 3;
+
+  const levels = Array.from(new Set([1, 2, 3, 5, 10, 20, leverage])).filter((l) => l * mm < 1 && mm < 1 / l).sort((a, b) => a - b);
+  const table = levels.map((l) => {
+    const r = l === leverage ? main : simulateLeverage({ ...base, leverage: l, runs: 600, seed: seed + l });
+    const lp = isLong ? (entry * (1 - 1 / l)) / (1 - mm) : (entry * (1 + 1 / l)) / (1 + mm);
+    return [`${l}x${l === leverage ? ' (yours)' : ''}`, l === 1 && !isLong ? Number.NaN : lp, r.liqPct, percentile(r.finals, 50), percentile(r.finals, 90)] as (number | string)[];
+  }).map((r) => r.map((c) => (typeof c === 'number' && Number.isNaN(c) ? 0 : c)));
+
+  const moves = Array.from({ length: 21 }, (_, k) => -50 + k * 5);
+  const roe = (lev: number, m: number): number => {
+    const lp = isLong ? (1 - 1 / lev) / (1 - mm) - 1 : (1 + 1 / lev) / (1 + mm) - 1;
+    const hit = isLong ? m / 100 <= lp : m / 100 >= lp;
+    return hit ? -100 : dir * (m / 100) * lev * 100;
+  };
+  const curveLevels = Array.from(new Set([1, 3, 10, leverage])).sort((a, b) => a - b).filter((l) => mm < 1 / l);
+
+  const insights: string[] = [];
+  insights.push(`At ${leverage}x, the position is liquidated if the price ${isLong ? 'falls' : 'rises'} ${share(distance)} to ${money(liqPrice)}. A ${share(100 / leverage)} move against you wipes out your margin before the maintenance requirement is counted.`);
+  insights.push(`Over ${days} days at ${vol}% volatility, ${share(main.liqPct)} of simulated paths hit liquidation. Price swings inside a day count, so the position can die on a spike and the price can recover afterwards.`);
+  insights.push(funding === 0 ? 'Funding is set to zero. Real perpetual futures charge or pay funding every 8 hours.' : `Funding ${dailyFunding >= 0 ? 'costs' : 'pays'} about ${money(Math.abs(dailyFunding))} a day on this position, ${money(Math.abs(dailyFunding) * days)} over ${days} days, which ${dailyFunding >= 0 ? 'moves the liquidation price closer over time' : 'gives you a small cushion'}.`);
+  insights.push(`The average account value at the end is ${money(expectedEquity)} on ${money(margin)} of margin. Liquidation caps the loss at your margin, but it also locks in the loss, which is the main reason leverage hurts more than a spot position that can wait.`);
+
+  return {
+    headline: { label: 'Liquidation price', value: liqPrice, format: 'price', tone: 'loss', caption: `${share(distance)} ${isLong ? 'below' : 'above'} entry. ${share(main.liqPct)} chance of liquidation in ${days} days` },
+    rows: [
+      row('Position size', notional, 'money'),
+      row('Units of the coin', units, 'number'),
+      row('Chance of liquidation in the period', main.liqPct, 'share'),
+      row('Bad case account value (10th percentile)', at(10), 'money', toneOf(at(10) - margin)),
+      row('Middle case account value', at(50), 'money', toneOf(at(50) - margin)),
+      row('Good case account value (90th percentile)', at(90), 'money', toneOf(at(90) - margin)),
+      row('Average account value', expectedEquity, 'money', toneOf(expectedEquity - margin)),
+      row('Funding per day', dailyFunding, 'money', dailyFunding > 0 ? 'loss' : toneOf(-dailyFunding)),
+    ],
+    charts: [{ kind: 'line', title: 'Return on margin by price move', xLabel: 'Price move (%)', yFormat: 'percent', series: curveLevels.map((l) => ({ name: `${l}x${l === leverage ? ' (yours)' : ''}`, points: moves.map((m) => ({ x: m, y: roe(l, m) })) })) }],
+    tables: [{
+      title: 'The same trade at different leverage',
+      columns: [{ label: 'Leverage' }, { label: 'Liquidation price', format: 'price' }, { label: 'Chance of liquidation', format: 'share' }, { label: 'Middle account value', format: 'money' }, { label: 'Good case (90th)', format: 'money' }],
+      rows: table,
+    }],
+    insights,
+    note: 'Price is simulated four times a day with steady volatility. Real exchanges use a mark price, charge fees and a liquidation penalty, and use tiered maintenance rates for large positions. Check yours. A liquidation penalty makes the real loss slightly larger than shown.',
+  };
+};
+
+// ───────────────────────── Crypto-backed loan health ─────────────────────────
+
+const simulateLoan = (o: { coins: number; borrow: number; threshold: number; apr: number; days: number; vol: number; drift: number; runs: number; seed: number }): { liqPct: number; byDay: number[] } => {
+  const gaussian = gaussianFrom(mulberry32(o.seed >>> 0));
+  const dt = 1 / 365;
+  const sigma = o.vol / 100;
+  const mu = Math.log(1 + o.drift / 100);
+  const hit = new Array<number>(o.days + 1).fill(0);
+  let liquidated = 0;
+  for (let run = 0; run < o.runs; run += 1) {
+    let price = 1;
+    let debt = o.borrow;
+    for (let d = 1; d <= o.days; d += 1) {
+      price *= Math.exp((mu - (sigma * sigma) / 2) * dt + sigma * Math.sqrt(dt) * gaussian());
+      debt *= 1 + (o.apr / 100) * dt;
+      if (o.coins * price * o.threshold < debt) { liquidated += 1; hit[d] = (hit[d] ?? 0) + 1; break; }
+    }
+  }
+  let running = 0;
+  return { liqPct: (liquidated / o.runs) * 100, byDay: hit.map((h) => { running += h; return (running / o.runs) * 100; }) };
+};
+
+const loanHealth: ToolCompute = (i) => {
+  const coins = value(i, 'coins');
+  const price = value(i, 'price');
+  const borrow = value(i, 'borrow');
+  const thresholdPct = value(i, 'threshold');
+  const apr = value(i, 'apr');
+  const days = Math.floor(value(i, 'days'));
+  const vol = value(i, 'volatility');
+  const drift = value(i, 'drift');
+  if (!finite(coins, price, borrow, thresholdPct, apr, days, vol, drift)) return problem(missing);
+  if (!positive(coins, price, borrow)) return problem('Collateral, price and amount borrowed must be above zero.');
+  if (thresholdPct <= 0 || thresholdPct >= 100) return problem('Liquidation threshold must be between 0 and 100.');
+  if (apr < 0 || apr > 200) return problem('Borrow rate must be between 0 and 200.');
+  if (days < 1 || days > 730) return problem('Days must be between 1 and 730.');
+  if (vol <= 0 || vol > 300) return problem('Volatility must be above 0 and at most 300.');
+  if (drift <= -100) return problem('Expected drift must be above -100%.');
+
+  const threshold = thresholdPct / 100;
+  const collateral = coins * price;
+  const health = (collateral * threshold) / borrow;
+  if (health <= 1) return problem(`This loan is already below the liquidation line. Its health factor is ${health.toFixed(2)}. Borrow less or add collateral.`);
+  const liqPrice = borrow / (coins * threshold);
+  const dropToLiq = (1 - liqPrice / price) * 100;
+  const capacity = collateral * threshold;
+  const debtAfter = borrow * (1 + apr / 100 * (days / 365));
+  const interest = debtAfter - borrow;
+  const seed = Math.floor(coins * 11 + borrow * 3 + vol * 17 + days * 5);
+  const base = { threshold, apr, days, vol, drift, seed };
+  // The simulated price starts at 1, so the collateral is passed as its dollar value.
+  const normalised = simulateLoan({ ...base, coins: collateral, borrow, runs: 2000 });
+  const liqPct = normalised.liqPct;
+
+  const targets = [1.25, 1.5, 2, 2.5, 3];
+  const targetRows = targets.map((hf) => {
+    const maxBorrow = capacity / hf;
+    const r = simulateLoan({ ...base, coins: collateral, borrow: maxBorrow, runs: 600, seed: seed + Math.round(hf * 10) });
+    return [hf.toFixed(2), maxBorrow, (maxBorrow / collateral) * 100, maxBorrow / (coins * threshold), r.liqPct];
+  });
+
+  const drops = [-10, -20, -30, -40, -50, -60];
+  const insights: string[] = [];
+  insights.push(`The loan is liquidated if the price falls to ${money(liqPrice)}, a ${share(dropToLiq)} drop. Your health factor is ${health.toFixed(2)}. Below 1.00 the lender sells your collateral.`);
+  insights.push(`Over ${days} days at ${vol}% volatility, ${share(liqPct)} of simulated paths are liquidated. Interest of ${money(interest)} adds to the debt, so the safe price slowly rises even if the market goes sideways.`);
+  insights.push(liqPct >= 10
+    ? 'That is a high chance of being forced to sell at a bad price. Look at the table: borrowing less or adding collateral moves you to a much safer row.'
+    : 'The chance is modest, but a crash can move faster than you can add collateral. Set an alert well above the liquidation price.');
+  insights.push(`In a real liquidation the lender also takes a penalty, often 5 to 10 percent of the collateral sold, so the loss is bigger than the debt alone.`);
+
+  const step = Math.max(1, Math.round(days / 30));
+  const curve: ChartPoint[] = [];
+  for (let d = 0; d <= days; d += step) curve.push({ x: d, y: normalised.byDay[d] ?? 0 });
+  if ((curve[curve.length - 1]?.x ?? 0) !== days) curve.push({ x: days, y: normalised.byDay[days] ?? 0 });
+
+  return {
+    headline: { label: 'Chance of liquidation', value: liqPct, format: 'share', tone: liqPct >= 10 ? 'loss' : undefined, caption: `Health factor ${health.toFixed(2)}. Liquidated at ${money(liqPrice)}` },
+    rows: [
+      row('Collateral value', collateral, 'money'),
+      row('Loan to value', (borrow / collateral) * 100, 'share'),
+      row('Health factor', health, 'number'),
+      row('Liquidation price', liqPrice, 'price', 'loss'),
+      row('Drop that triggers liquidation', dropToLiq, 'share'),
+      row(`Interest over ${days} days`, interest, 'money', 'loss'),
+      row('Most you could borrow at the threshold', capacity, 'money'),
+    ],
+    charts: [{ kind: 'area', title: 'Chance of liquidation by day', xLabel: 'Day', yFormat: 'share', series: [{ name: 'Cumulative chance', points: curve }] }],
+    tables: [
+      {
+        title: 'Health factor after a price drop',
+        columns: [{ label: 'Price move' }, { label: 'Price', format: 'price' }, { label: 'Health factor', format: 'number' }, { label: 'Status' }],
+        rows: drops.map((d) => {
+          const hf = (collateral * (1 + d / 100) * threshold) / borrow;
+          return [`${d}%`, price * (1 + d / 100), hf, hf > 1.25 ? 'Safe' : hf > 1 ? 'Danger' : 'Liquidated'];
+        }),
+      },
+      {
+        title: 'How much to borrow',
+        columns: [{ label: 'Target health factor' }, { label: 'Borrow', format: 'money' }, { label: 'Loan to value', format: 'share' }, { label: 'Liquidation price', format: 'price' }, { label: `Chance in ${days} days`, format: 'share' }],
+        rows: targetRows,
+      },
+    ],
+    insights,
+    note: 'Collateral price is simulated daily with steady volatility, and interest accrues daily. It ignores falling prices that happen within a day, liquidation penalties, changing borrow rates and lender-specific rules. Treat the chance as a rough guide.',
+  };
+};
+
+// ───────────────────────── Withdrawal sustainability ─────────────────────────
+
+const simulateWithdrawals = (o: { start: number; spend: number; years: number; ret: number; vol: number; inflation: number; runs: number; seed: number; track?: boolean }) => {
+  const gaussian = gaussianFrom(mulberry32(o.seed >>> 0));
+  const sigma = o.vol / 100;
+  const mu = Math.log(1 + o.ret / 100);
+  const monthlyDrift = (mu - (sigma * sigma) / 2) / 12;
+  const monthlySigma = sigma / Math.sqrt(12);
+  const months = o.years * 12;
+  const balances = Array.from({ length: o.years + 1 }, () => new Float64Array(o.runs));
+  const finals: number[] = [];
+  const depletedYears: number[] = [];
+  let ok = 0;
+  for (let run = 0; run < o.runs; run += 1) {
+    let balance = o.start;
+    let spend = o.spend / 12;
+    let failedAt = -1;
+    (balances[0] as Float64Array)[run] = balance;
+    for (let m = 1; m <= months; m += 1) {
+      balance -= spend;
+      if (balance <= 0) { balance = 0; failedAt = failedAt < 0 ? m / 12 : failedAt; }
+      else balance *= Math.exp(monthlyDrift + monthlySigma * gaussian());
+      if (m % 12 === 0) { spend *= 1 + o.inflation / 100; (balances[m / 12] as Float64Array)[run] = balance; }
+    }
+    if (failedAt < 0) ok += 1; else depletedYears.push(failedAt);
+    finals.push(balance);
+  }
+  return { successPct: (ok / o.runs) * 100, finals: finals.sort((a, b) => a - b), balances, depletedYears: depletedYears.sort((a, b) => a - b) };
+};
+
+const withdrawalPlan: ToolCompute = (i) => {
+  const start = value(i, 'start');
+  const spend = value(i, 'spend');
+  const years = Math.floor(value(i, 'years'));
+  const ret = value(i, 'expectedReturn');
+  const vol = value(i, 'volatility');
+  const inflation = value(i, 'inflation');
+  if (!finite(start, spend, years, ret, vol, inflation)) return problem(missing);
+  if (!positive(start, spend)) return problem('Portfolio and yearly spending must be above zero.');
+  if (years < 1 || years > 60) return problem('Years must be between 1 and 60.');
+  if (ret <= -100) return problem('Expected return must be above -100%.');
+  if (vol <= 0 || vol > 200) return problem('Volatility must be above 0 and at most 200.');
+  if (inflation < -10 || inflation > 50) return problem('Inflation must be between -10 and 50.');
+
+  const seed = Math.floor(start / 100 + spend / 10 + years * 31 + ret * 7 + vol * 3 + inflation * 11);
+  const rate = (spend / start) * 100;
+  const main = simulateWithdrawals({ start, spend, years, ret, vol, inflation, runs: 2000, seed });
+  const f = (q: number): number => percentile(main.finals, q);
+  const band = (q: number): ChartPoint[] => main.balances.map((b, y) => ({ x: y, y: percentile(Array.from(b).sort((a, c) => a - c), q) }));
+  const realFactor = Math.pow(1 + inflation / 100, years);
+  const medianDepleted = main.depletedYears.length ? percentile(main.depletedYears, 50) : 0;
+
+  const rates = Array.from(new Set([2, 3, 4, 5, 6, 8, Math.round(rate * 10) / 10])).sort((a, b) => a - b);
+  const rows = rates.map((r) => {
+    const sim = Math.abs(r - rate) < 0.06 ? main : simulateWithdrawals({ start, spend: (start * r) / 100, years, ret, vol, inflation, runs: 600, seed: seed + Math.round(r * 10) });
+    return [`${r}%${Math.abs(r - rate) < 0.06 ? ' (yours)' : ''}`, (start * r) / 100, sim.successPct, percentile(sim.finals, 50)] as (string | number)[];
+  });
+
+  const insights: string[] = [];
+  insights.push(`Withdrawing ${money(spend)} a year is ${share(rate)} of the starting amount, raised for ${share(inflation)} inflation. In ${share(main.successPct)} of ${years}-year simulations, the money lasts the whole time.`);
+  insights.push(main.successPct < 100
+    ? `In the paths that fail, the money typically runs out around year ${medianDepleted.toFixed(0)}. The early years matter most: a crash soon after you start withdrawing does the most damage, because you sell more coins at low prices.`
+    : 'No simulated path ran out. That can happen at low withdrawal rates, but check that your volatility and return are not too generous.');
+  insights.push(`The middle outcome ends at ${money(f(50))}, which buys about ${money(f(50) / realFactor)} in today's terms. The bad case (1 in 10) ends at ${money(f(10))}.`);
+  insights.push('Crypto is more volatile than the stock and bond mixes that the classic 4% rule was built on. Rates that look safe for a traditional portfolio can fail here, so test your own numbers.');
+
+  return {
+    headline: { label: 'Chance the money lasts', value: main.successPct, format: 'share', tone: main.successPct < 80 ? 'loss' : main.successPct >= 95 ? 'gain' : undefined, caption: `${share(rate)} withdrawal rate over ${years} years` },
+    rows: [
+      row('Starting withdrawal rate', rate, 'share'),
+      row('Chance the money lasts', main.successPct, 'share'),
+      row('Bad case ending balance (10th percentile)', f(10), 'money'),
+      row('Middle case ending balance', f(50), 'money'),
+      row('Good case ending balance (90th percentile)', f(90), 'money'),
+      row('Middle case in today\'s money', f(50) / realFactor, 'money'),
+      row('Typical year the money runs out, when it does', medianDepleted, 'number'),
+    ],
+    charts: [{ kind: 'line', title: 'Range of balances over time', xLabel: 'Year', yFormat: 'money', series: [
+      { name: 'Good case (90th)', points: band(90) },
+      { name: 'Middle (median)', points: band(50) },
+      { name: 'Bad case (10th)', points: band(10) },
+    ] }],
+    tables: [{
+      title: 'Different withdrawal rates',
+      columns: [{ label: 'Rate' }, { label: 'Spend per year', format: 'money' }, { label: 'Chance it lasts', format: 'share' }, { label: 'Middle ending balance', format: 'money' }],
+      rows,
+    }],
+    insights,
+    note: 'Withdrawals are taken monthly and rise with inflation each year. Returns are random with steady volatility, and taxes and fees are not counted. Real markets have long slumps that this model underplays. The same inputs always give the same result.',
+  };
+};
+
+export const ADVANCED_COMPUTE: Record<string, ToolCompute> = {
   'tax-lots': taxLots,
   'liquidity-pool': poolSimulator,
   'scenario-planner': scenarioPlanner,
@@ -672,4 +1273,10 @@ export const PAID_COMPUTE: Record<string, ToolCompute> = {
   'long-term-plan': longTermPlan,
   'exchange-fees': exchangeFees,
   'dca-simulator': dcaSimulator,
+  'options-greeks': optionsGreeks,
+  'portfolio-risk': portfolioRisk,
+  'strategy-risk': strategyRisk,
+  'leverage-sim': leverageSim,
+  'loan-health': loanHealth,
+  'withdrawal-plan': withdrawalPlan,
 };

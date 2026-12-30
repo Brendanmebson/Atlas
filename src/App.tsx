@@ -14,8 +14,6 @@ import Notifications from './pages/Notifications';
 import Tracker from './pages/Tracker/Tracker';
 import Home from './pages/Home/Home';
 import ToolPage from './pages/Tools/ToolPage';
-import AuthPage from './pages/Auth/AuthPage';
-import { AuthProvider } from './contexts/AuthContext';
 import Markets from './pages/Markets/Markets';
 import Exchange from './pages/Exchange';
 import Landing from './pages/Landing/Landing';
@@ -28,18 +26,14 @@ import './styles/animations.css';
 import './styles/atlas-app.css';
 
 const App: React.FC = () => (
-  <AuthProvider>
-    <Routes>
+  <Routes>
       <Route path="/" element={<Landing />} />
       <Route path="/careers" element={<Careers />} />
       <Route path="/help" element={<Help />} />
       <Route path="/privacy" element={<Legal key="privacy" kind="privacy" />} />
       <Route path="/terms" element={<Legal key="terms" kind="terms" />} />
-      <Route path="/login" element={<AuthPage mode="login" />} />
-      <Route path="/signup" element={<AuthPage mode="signup" />} />
       <Route path="/*" element={<AppShell />} />
-    </Routes>
-  </AuthProvider>
+  </Routes>
 );
 
 // Simulated pages are sent to the tracker unless the demo is enabled.
